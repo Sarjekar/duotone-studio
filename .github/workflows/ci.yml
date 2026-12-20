@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-msvc:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt, clippy
+
+      - name: Verify zero external dependencies
+        shell: pwsh
+        run: |
+          $allowed = @("duotone-core", "duotone-cli", "duotone-gui")
+          $failed = $false
+          Get-ChildItem -Recurse -Filter Cargo.toml | ForEach-Object {
+            $section = ""
+            foreach ($line in Get-Content $_.FullName) {
+              $trim = $line.Trim()
+              if ($trim -match '^\[([^\]]+)\]') {
+                $section = $matches[1].Trim()
+                continue
+              }
+              if ($trim -eq "" -or $trim.StartsWith("#")) { continue }
+              if ($section -match '(^|\.)(dependencies|dev-dependencies|build-dependencies)$') {
+                if ($trim -match '^([A-Za-z0-9_-]+)\s*=') {
+                  $dep = $matches[1]
+                  if ($allowed -notcontains $dep) {
+                    Write-Error "Forbidden external dependency '$dep' in $($_.FullName) [$section]"
+                    $failed = $true
+                  }
+                }
+              }
+            }
+          }
+          if (Test-Path "Cargo.lock") {
+            foreach ($line in Get-Content "Cargo.lock") {
+              if ($line -match '^\s*name\s*=\s*"([^"]+)"') {
+                $pkg = $matches[1]
+                if ($allowed -notcontains $pkg) {
+                  Write-Error "Forbidden external package '$pkg' in Cargo.lock"
+                  $failed = $true
+                }
+              }
+            }
+          }
+          if ($failed) { exit 1 }
+          Write-Host "Zero external dependencies verified."
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (-D warnings)
+        run: cargo clippy --offline --workspace --all-targets -- -D warnings
+
+      - name: Run unit and invariant tests
+        run: cargo test --offline --workspace

@@ -1,0 +1,22 @@
+[package]
+name = "duotone-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Frutiger Aero native Win32 studio GUI for Duotone (100% pure zero-dependency Rust)"
+
+[[bin]]
+name = "duotone"
+path = "src/main.rs"
+
+[dependencies]
+duotone-core = { path = "../duotone-core" }
+
+[dev-dependencies]
+
+[build-dependencies]
+
+[lints]
+workspace = true
