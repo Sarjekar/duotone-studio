@@ -1,6 +1,6 @@
 //! Pure-Rust x86_64 COFF `.rsrc` resource object emitter (no `rc.exe` required).
 //! Embeds a procedurally rendered Frutiger Aero glossy orb `.ico` (32/48/64),
-//! `VS_VERSIONINFO` (`1.0.0.0`, `Sarjekar`), and a Per-Monitor V2 DPI XML manifest.
+//! `VS_VERSIONINFO` (`1.1.0.0`, `Sarjekar`), and a Per-Monitor V2 DPI XML manifest.
 
 use std::env;
 use std::fs;
@@ -199,12 +199,12 @@ fn build_version_info(product: &str, orig_name: &str, file_desc: &str) -> Vec<u8
     let st_items = [
         ("CompanyName", "Sarjekar"),
         ("FileDescription", file_desc),
-        ("FileVersion", "1.0.0.0"),
+        ("FileVersion", "1.1.0.0"),
         ("InternalName", orig_name),
         ("LegalCopyright", "Copyright (c) 2026 Sarjekar"),
         ("OriginalFilename", orig_name),
         ("ProductName", product),
-        ("ProductVersion", "1.0.0.0"),
+        ("ProductVersion", "1.1.0.0"),
     ];
     st.extend_from_slice(&0u16.to_le_bytes()); // length placeholder
     st.extend_from_slice(&0u16.to_le_bytes()); // value length
@@ -255,9 +255,9 @@ fn build_version_info(product: &str, orig_name: &str, file_desc: &str) -> Vec<u8
     let mut ffi = [0u8; 52];
     ffi[0..4].copy_from_slice(&0xFEEF_04BDu32.to_le_bytes());
     ffi[4..8].copy_from_slice(&0x0001_0000u32.to_le_bytes());
-    ffi[8..12].copy_from_slice(&0x0001_0000u32.to_le_bytes()); // FileVersionMS = 1.0
+    ffi[8..12].copy_from_slice(&0x0001_0001u32.to_le_bytes()); // FileVersionMS = 1.1
     ffi[12..16].copy_from_slice(&0x0000_0000u32.to_le_bytes()); // FileVersionLS = 0.0
-    ffi[16..20].copy_from_slice(&0x0001_0000u32.to_le_bytes()); // ProductVersionMS
+    ffi[16..20].copy_from_slice(&0x0001_0001u32.to_le_bytes()); // ProductVersionMS
     ffi[20..24].copy_from_slice(&0x0000_0000u32.to_le_bytes()); // ProductVersionLS
     ffi[24..28].copy_from_slice(&0x3Fu32.to_le_bytes()); // dwFileFlagsMask
     ffi[32..36].copy_from_slice(&0x0004_0004u32.to_le_bytes()); // VOS_NT_WINDOWS32
@@ -283,7 +283,7 @@ fn build_manifest(identity: &str) -> Vec<u8> {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity version="1.0.0.0" processorArchitecture="amd64" name="{identity}" type="win32"/>
+  <assemblyIdentity version="1.1.0.0" processorArchitecture="amd64" name="{identity}" type="win32"/>
   <description>Duotone Studio - 1-Bit and Multi-Tone Dither Studio</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>

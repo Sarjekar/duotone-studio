@@ -256,18 +256,12 @@ pub fn render_file(
             let mut out_rgba = vec![255u8; (out_w as usize) * (out_h as usize) * 4];
             let mut gif_pal = match &cfg.color_mode {
                 ColorMode::Duotone { ink, paper } => vec![*ink, *paper],
-                ColorMode::Palette { colors } => {
-                    let mut p = colors.clone();
-                    if p.len() > 2 {
-                        p.sort_by(|a, b| {
-                            a.luma_srgb()
-                                .partial_cmp(&b.luma_srgb())
-                                .unwrap_or(std::cmp::Ordering::Equal)
-                        });
-                    }
-                    p
+                // BUG-CORE-01 fix: preserve exact user-ordered palette stops.
+                ColorMode::Palette { colors } => colors.clone(),
+                // BUG-CORE-02 fix: single deterministic global RGB palette across ALL frames!
+                ColorMode::RgbChannels { levels, .. } => {
+                    crate::gif_codec::build_rgb_global_palette(*levels)
                 }
-                ColorMode::RgbChannels { .. } => Vec::new(),
             };
 
             let mut frame_data: Vec<(Vec<u8>, u16)> = Vec::with_capacity(anim.frames.len());
@@ -299,6 +293,8 @@ pub fn render_file(
                         gif_pal = p;
                     }
                     i
+                } else if let ColorMode::RgbChannels { levels, .. } = cfg_gif.color_mode {
+                    crate::gif_codec::map_rgba_to_rgb_global_palette(&out_rgba, levels)
                 } else {
                     let (p, i) = quantize_rgb_palette_exact(&out_rgba, 256);
                     if gif_pal.is_empty() {
@@ -306,7 +302,8 @@ pub fn render_file(
                     }
                     i
                 };
-                let delay_cs = ((frame.delay_ms.max(20) + 5) / 10).clamp(2, 65_535) as u16;
+                // BUG-CORE-06 fix: preserve valid 10 ms (1 cs) delays (decode_gif already clamps 0 ms -> 20 ms).
+                let delay_cs = ((frame.delay_ms.max(10) + 5) / 10).clamp(1, 65_535) as u16;
                 frame_data.push((idx, delay_cs));
                 let elapsed = start.elapsed().as_secs_f64().max(1e-4);
                 on_progress(ProgressUpdate {

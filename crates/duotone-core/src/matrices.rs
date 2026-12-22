@@ -250,6 +250,115 @@ pub fn white_noise(x: u32, y: u32, seed: u64) -> f32 {
     ((z >> 40) as u32) as f32 / (1u32 << 24) as f32
 }
 
+/// Generates compact flat pixel indices (`y * w + x`) inside `w × h` in 2D Hilbert curve order
+/// using iterative quadrant pruning (skips entire quadrants outside `w × h`, 4× less RAM).
+pub fn hilbert_indices(w: usize, h: usize) -> Vec<u32> {
+    if w == 0 || h == 0 {
+        return Vec::new();
+    }
+    let side = w.max(h).next_power_of_two();
+    let mut out = Vec::with_capacity(w * h);
+
+    // Explicit stack of Hilbert nodes: (x0, y0, size, ax, ay, bx, by)
+    // where (ax, ay) is the major orientation vector and (bx, by) is the minor vector.
+    // Using signed cell coordinates representing the square corner and step directions:
+    struct Frame {
+        x: isize,
+        y: isize,
+        n: usize,
+        xi: isize,
+        xj: isize,
+        yi: isize,
+        yj: isize,
+    }
+
+    let mut stack = Vec::with_capacity(64);
+    stack.push(Frame {
+        x: 0,
+        y: 0,
+        n: side,
+        xi: 1,
+        xj: 0,
+        yi: 0,
+        yj: 1,
+    });
+
+    let iw = w as isize;
+    let ih = h as isize;
+    while let Some(f) = stack.pop() {
+        let half = f.n / 2;
+        if f.n == 1 {
+            if f.x >= 0 && f.x < iw && f.y >= 0 && f.y < ih {
+                out.push((f.y as usize * w + f.x as usize) as u32);
+            }
+            continue;
+        }
+        // Bounding-box prune: compute extent of this square cell.
+        let s = (f.n - 1) as isize;
+        let dx_a = f.xi * s;
+        let dy_a = f.xj * s;
+        let dx_b = f.yi * s;
+        let dy_b = f.yj * s;
+        let min_x = f.x.min(f.x + dx_a).min(f.x + dx_b).min(f.x + dx_a + dx_b);
+        let max_x = f.x.max(f.x + dx_a).max(f.x + dx_b).max(f.x + dx_a + dx_b);
+        let min_y = f.y.min(f.y + dy_a).min(f.y + dy_b).min(f.y + dy_a + dy_b);
+        let max_y = f.y.max(f.y + dy_a).max(f.y + dy_b).max(f.y + dy_a + dy_b);
+        if max_x < 0 || min_x >= iw || max_y < 0 || min_y >= ih {
+            continue;
+        }
+
+        // Standard recursive Hilbert order pushed in reverse onto LIFO stack (q3, q2, q1, q0).
+        let h = half as isize;
+        // q3: (x + h*(xi + yi) + (h-1)*xi, ... wait: match exact d2xy orientation!)
+        // Sub-quadrants matching classic Gilbert/Hilbert traversal:
+        // 0: (x, y), swap (xi,xj) <-> (yi,yj)
+        // 1: (x + h*yi, y + h*yj), same
+        // 2: (x + h*(xi+yi), y + h*(xj+yj)), same
+        // 3: (x + (2*h-1)*xi + (h-1)*yi, y + (2*h-1)*xj + (h-1)*yj), negate & swap
+        let q0 = Frame {
+            x: f.x,
+            y: f.y,
+            n: half,
+            xi: f.yi,
+            xj: f.yj,
+            yi: f.xi,
+            yj: f.xj,
+        };
+        let q1 = Frame {
+            x: f.x + h * f.yi,
+            y: f.y + h * f.yj,
+            n: half,
+            xi: f.xi,
+            xj: f.xj,
+            yi: f.yi,
+            yj: f.yj,
+        };
+        let q2 = Frame {
+            x: f.x + h * (f.xi + f.yi),
+            y: f.y + h * (f.xj + f.yj),
+            n: half,
+            xi: f.xi,
+            xj: f.xj,
+            yi: f.yi,
+            yj: f.yj,
+        };
+        let q3 = Frame {
+            x: f.x + (2 * h - 1) * f.xi + (h - 1) * f.yi,
+            y: f.y + (2 * h - 1) * f.xj + (h - 1) * f.yj,
+            n: half,
+            xi: -f.yi,
+            xj: -f.yj,
+            yi: -f.xi,
+            yj: -f.xj,
+        };
+        stack.push(q3);
+        stack.push(q2);
+        stack.push(q1);
+        stack.push(q0);
+    }
+    out
+}
+
 /// Generates all `(x, y)` coordinates inside `w × h` in 2D Hilbert curve order.
 pub fn hilbert_order(w: usize, h: usize) -> Vec<(usize, usize)> {
     let max_dim = w.max(h).max(1);

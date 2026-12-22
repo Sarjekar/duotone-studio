@@ -2,6 +2,7 @@
 
 mod app;
 mod playback;
+mod preview;
 mod sdf_render;
 mod theme;
 mod win32;
@@ -11,18 +12,20 @@ use std::ptr;
 use win32::{
     BeginPaint, CS_DBLCLKS, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW,
     DispatchMessageW, DragAcceptFiles, EndPaint, GWL_USERDATA, GetClientRect, GetKeyState,
-    GetMessageW, GetModuleHandleW, GetWindowLongPtrW, HTCLIENT, HWND, IDC_ARROW, IDC_SIZEWE,
-    IMAGE_ICON, KillTimer, LPARAM, LR_DEFAULTCOLOR, LRESULT, LoadCursorW, LoadImageW, MINMAXINFO,
-    MSG, OwnedIcon, PAINTSTRUCT, PostQuitMessage, RECT, RegisterClassExW, SW_SHOW, SetCursor,
-    SetTimer, SetWindowLongPtrW, ShowWindow, TranslateMessage, UpdateWindow, VK_CONTROL, VK_E,
-    VK_ESCAPE, VK_O, VK_R, VK_SPACE, WM_CLOSE, WM_DESTROY, WM_DPICHANGED, WM_DROPFILES,
+    GetMessageW, GetModuleHandleW, GetSystemMetrics, GetWindowLongPtrW, HTCLIENT, HWND, IDC_ARROW,
+    IDC_SIZEWE, IMAGE_ICON, KillTimer, LPARAM, LR_DEFAULTCOLOR, LRESULT, LoadCursorW, LoadImageW,
+    MINMAXINFO, MSG, OwnedIcon, PAINTSTRUCT, POINT, PostQuitMessage, RECT, RegisterClassExW,
+    SM_CXSCREEN, SM_CYSCREEN, SW_SHOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, ScreenToClient,
+    SetCursor, SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage, UpdateWindow, VK_0,
+    VK_1, VK_BACK, VK_CONTROL, VK_E, VK_ESCAPE, VK_F, VK_O, VK_R, VK_RETURN, VK_SPACE, VK_V,
+    WM_APP_PREVIEW_READY, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_DPICHANGED, WM_DROPFILES,
     WM_ERASEBKGND, WM_GETMINMAXINFO, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP,
-    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT, WM_SETCURSOR, WM_SIZE, WM_TIMER, WNDCLASSEXW, WPARAM,
-    WS_OVERLAPPEDWINDOW, WS_VISIBLE, apply_dwm_chrome, enable_per_monitor_dpi, query_dropped_file,
-    query_window_dpi, to_wide_z,
+    WM_MOUSELEAVE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT, WM_SETCURSOR, WM_SIZE, WM_TIMER,
+    WNDCLASSEXW, WPARAM, WS_OVERLAPPEDWINDOW, apply_dwm_chrome, enable_per_monitor_dpi,
+    query_dropped_file, query_window_dpi, to_wide_z,
 };
 
-const TIMER_ID: usize = 1;
+pub(crate) const TIMER_ID: usize = 1;
 
 fn main() {
     enable_per_monitor_dpi();
@@ -33,13 +36,16 @@ fn main() {
 
     let hinst = unsafe { GetModuleHandleW(ptr::null()) };
     let class_name = to_wide_z("DuotoneStudioAeroClass");
-    let title = to_wide_z("Duotone Studio v1.0.0 — Frutiger Aero Edition");
+    let title = to_wide_z(&format!(
+        "Duotone Studio v{} — Frutiger Aero Edition",
+        env!("CARGO_PKG_VERSION")
+    ));
 
     #[allow(clippy::manual_dangling_ptr)]
     let icon_handle = unsafe {
         LoadImageW(
             hinst,
-            1usize as *const u16, // MAKEINTRESOURCEW(1)
+            1usize as *const u16,
             IMAGE_ICON,
             32,
             32,
@@ -91,7 +97,7 @@ fn main() {
             0,
             class_name.as_ptr(),
             title.as_ptr(),
-            WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+            WS_OVERLAPPEDWINDOW,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
             init_w.min(2560),
@@ -109,9 +115,25 @@ fn main() {
     }
 
     unsafe {
-        (*app_ptr).hwnd = hwnd;
+        (*app_ptr).attach_hwnd(hwnd);
         if smoke.dpi_override.is_none() {
-            (*app_ptr).set_dpi(query_window_dpi(hwnd));
+            let actual_dpi = query_window_dpi(hwnd);
+            (*app_ptr).set_dpi(actual_dpi);
+            if actual_dpi != 96 && smoke.gui_bench_out.is_none() {
+                let scr_w = GetSystemMetrics(SM_CXSCREEN).max(1280);
+                let scr_h = GetSystemMetrics(SM_CYSCREEN).max(760);
+                let tw = ((1280 * actual_dpi / 96) as i32).min(scr_w - 60).max(960);
+                let th = ((820 * actual_dpi / 96) as i32).min(scr_h - 80).max(600);
+                SetWindowPos(
+                    hwnd,
+                    ptr::null_mut(),
+                    0,
+                    0,
+                    tw,
+                    th,
+                    SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+            }
         }
         apply_dwm_chrome(
             hwnd,
@@ -119,7 +141,6 @@ fn main() {
             (*app_ptr).theme.dwm_border,
         );
         DragAcceptFiles(hwnd, 1);
-        SetTimer(hwnd, TIMER_ID, 16, ptr::null_mut());
 
         if let Some(ref open_p) = smoke.open_path {
             (*app_ptr).open_media(open_p);
@@ -135,6 +156,9 @@ fn main() {
             }
         }
 
+        // BUG-GUI-03 fix: event-driven timer — only armed when playback/export/toast/smoke needs ticks!
+        (*app_ptr).sync_timer();
+
         ShowWindow(hwnd, SW_SHOW);
         UpdateWindow(hwnd);
     }
@@ -145,7 +169,7 @@ fn main() {
         wParam: 0,
         lParam: 0,
         time: 0,
-        pt: win32::POINT { x: 0, y: 0 },
+        pt: POINT { x: 0, y: 0 },
     };
 
     unsafe {
@@ -179,9 +203,12 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         WM_GETMINMAXINFO => {
             let mmi = lp as *mut MINMAXINFO;
             if !mmi.is_null() {
+                // BUG-GUI-08 fix: scale minimum window track size by active DPI.
+                let min_w = (920 * app.dpi as i32 + 48) / 96;
+                let min_h = (600 * app.dpi as i32 + 48) / 96;
                 unsafe {
-                    (*mmi).ptMinTrackSize.x = 920;
-                    (*mmi).ptMinTrackSize.y = 600;
+                    (*mmi).ptMinTrackSize.x = min_w;
+                    (*mmi).ptMinTrackSize.y = min_h;
                 }
             }
             0
@@ -197,6 +224,26 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         WM_DPICHANGED => {
             let new_dpi = (wp & 0xFFFF) as u32;
             app.set_dpi(new_dpi);
+            // BUG-GUI-08 fix: adopt Windows-suggested window bounds for Per-Monitor V2 DPI moves.
+            let suggested = lp as *const RECT;
+            if !suggested.is_null() && app.smoke.dpi_override.is_none() {
+                unsafe {
+                    let r = &*suggested;
+                    SetWindowPos(
+                        hwnd,
+                        ptr::null_mut(),
+                        r.left,
+                        r.top,
+                        r.right - r.left,
+                        r.bottom - r.top,
+                        SWP_NOZORDER | SWP_NOACTIVATE,
+                    );
+                }
+            }
+            0
+        }
+        WM_APP_PREVIEW_READY => {
+            app.on_preview_ready();
             0
         }
         WM_PAINT => {
@@ -218,7 +265,7 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             if (lp & 0xFFFF) == HTCLIENT {
                 let x = app.hover_pos.0;
                 let y = app.hover_pos.1;
-                let cur = if app.is_over_split(x, y) {
+                let cur = if !app.algo_picker_open && app.is_over_split(x, y) {
                     IDC_SIZEWE
                 } else {
                     IDC_ARROW
@@ -232,6 +279,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             let x = (lp & 0xFFFF) as i16 as i32;
             let y = ((lp >> 16) & 0xFFFF) as i16 as i32;
             app.on_mouse_move(x, y);
+            0
+        }
+        WM_MOUSELEAVE => {
+            app.on_mouse_leave();
             0
         }
         WM_LBUTTONDOWN => {
@@ -252,7 +303,13 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         }
         WM_MOUSEWHEEL => {
             let delta = ((wp >> 16) & 0xFFFF) as i16;
-            app.on_wheel(app.hover_pos.0, app.hover_pos.1, delta);
+            // BUG-GUI-07 fix: convert screen coords from lParam via ScreenToClient.
+            let mut pt = POINT {
+                x: (lp & 0xFFFF) as i16 as i32,
+                y: ((lp >> 16) & 0xFFFF) as i16 as i32,
+            };
+            unsafe { ScreenToClient(hwnd, &mut pt) };
+            app.on_wheel(pt.x, pt.y, delta);
             0
         }
         WM_DROPFILES => {
@@ -261,8 +318,29 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             }
             0
         }
+        WM_CHAR => {
+            if app.hex_edit.is_some() {
+                let ch = char::from_u32(wp as u32);
+                if let Some(c) = ch {
+                    app.on_hex_char(c);
+                }
+            }
+            0
+        }
         WM_KEYDOWN => {
             let ctrl = unsafe { GetKeyState(VK_CONTROL) } < 0;
+            if app.hex_edit.is_some() {
+                if wp == VK_ESCAPE {
+                    app.cancel_hex_edit();
+                } else if wp == VK_RETURN {
+                    app.commit_hex_edit();
+                } else if wp == VK_BACK {
+                    app.hex_backspace();
+                } else if ctrl && wp == VK_V {
+                    app.hex_paste_clipboard();
+                }
+                return 0;
+            }
             if ctrl && wp == VK_O {
                 if let Some(p) = win32::open_file_dialog(hwnd) {
                     app.open_media(&p);
@@ -274,11 +352,17 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             } else if wp == VK_SPACE {
                 if let Some(ref mut m) = app.media {
                     m.toggle_play();
+                    app.sync_timer();
                     app.invalidate();
                 }
             } else if wp == VK_ESCAPE {
                 app.algo_picker_open = false;
+                app.on_mouse_up();
                 app.invalidate();
+            } else if wp == VK_0 || wp == VK_F {
+                app.zoom_fit();
+            } else if wp == VK_1 {
+                app.zoom_1to1();
             }
             0
         }
@@ -291,7 +375,9 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             0
         }
         WM_DESTROY => {
+            app.shutdown_workers();
             unsafe {
+                KillTimer(hwnd, TIMER_ID);
                 SetWindowLongPtrW(hwnd, GWL_USERDATA, 0);
                 PostQuitMessage(0);
             }

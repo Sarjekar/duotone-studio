@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
-    Builds portable zero-dependency Duotone Studio v1.0.0 Windows x64 release binaries
-    strictly offline with full path-prefix remapping and SHA-256 checksums.
+    Builds portable zero-dependency Duotone Studio v1.1.0 Windows x64 release binaries
+    strictly offline with full path-prefix remapping, standalone executables, zip archive,
+    and unified SHA-256 checksums.
 .DESCRIPTION
     Supports both installed `x86_64-pc-windows-gnullvm` (using self-contained `rust-lld.exe`)
     and `x86_64-pc-windows-msvc` (with static CRT `-C target-feature=+crt-static`).
@@ -12,6 +13,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$Version = "1.1.0"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $RepoRoot
 
@@ -20,7 +22,7 @@ if ([string]::IsNullOrWhiteSpace($Target)) {
     $Target = ($hostLine -replace "^host:\s*", "").Trim()
 }
 
-Write-Host "Building Duotone Studio v1.0.0 (offline release) for target: $Target" -ForegroundColor Cyan
+Write-Host "Building Duotone Studio v$Version (offline release) for target: $Target" -ForegroundColor Cyan
 
 $sysroot = (rustc --print sysroot).Trim()
 $userProfile = $env:USERPROFILE
@@ -65,7 +67,9 @@ if ($LASTEXITCODE -ne 0) {
     throw "Release build failed with exit code $LASTEXITCODE"
 }
 
-$DistDir = Join-Path $RepoRoot "dist\duotone-v1.0.0-windows-x64"
+$DistRoot = Join-Path $RepoRoot "dist"
+$DistDir = Join-Path $DistRoot "duotone-v$Version-windows-x64"
+$ZipPath = Join-Path $DistRoot "duotone-v$Version-windows-x64.zip"
 if (Test-Path $DistDir) {
     Remove-Item $DistDir -Recurse -Force
 }
@@ -78,13 +82,22 @@ if (-not $SkipCopyReadme -and (Test-Path (Join-Path $RepoRoot "README.md"))) {
     Copy-Item (Join-Path $RepoRoot "README.md") $DistDir -Force
 }
 
-# Generate SHA256SUMS.txt
+if (Test-Path $ZipPath) {
+    Remove-Item $ZipPath -Force
+}
+Compress-Archive -Path "$DistDir\*" -DestinationPath $ZipPath -Force
+
+# Unified SHA256SUMS.txt covering both standalone .exe binaries, bundle zip, README, and LICENSE.
 $hashLines = @()
-Get-ChildItem $DistDir -File | Sort-Object Name | ForEach-Object {
+Get-ChildItem $DistDir -File | Where-Object { $_.Name -ne "SHA256SUMS.txt" } | Sort-Object Name | ForEach-Object {
     $h = (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLowerInvariant()
     $hashLines += "$h  $($_.Name)"
 }
-Set-Content -Path (Join-Path $DistDir "SHA256SUMS.txt") -Value $hashLines -Encoding ascii
+$zipHash = (Get-FileHash -Algorithm SHA256 $ZipPath).Hash.ToLowerInvariant()
+$hashLines += "$zipHash  $(Split-Path $ZipPath -Leaf)"
+Set-Content -Path (Join-Path $DistRoot "SHA256SUMS.txt") -Value $hashLines -Encoding ascii
+Copy-Item (Join-Path $DistRoot "SHA256SUMS.txt") (Join-Path $DistDir "SHA256SUMS.txt") -Force
 
 Write-Host "`nPackaged release artifacts in: $DistDir" -ForegroundColor Green
 Get-ChildItem $DistDir | Format-Table Name, Length
+Get-Item $ZipPath, (Join-Path $DistRoot "SHA256SUMS.txt") | Format-Table Name, Length

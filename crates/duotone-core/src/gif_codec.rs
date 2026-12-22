@@ -642,6 +642,7 @@ pub fn encode_gif(
     }
 
     let expected = (width as usize) * (height as usize);
+    let mut lzw = LzwEncoder::new();
     for &(indices, delay_cs) in frames {
         if indices.len() != expected {
             return Err(format!(
@@ -666,7 +667,7 @@ pub fn encode_gif(
         out.push(0x00); // no LCT, not interlaced
 
         out.push(min_code_size);
-        let compressed = lzw_encode(indices, min_code_size);
+        let compressed = lzw.encode(indices, min_code_size);
         for chunk in compressed.chunks(255) {
             out.push(chunk.len() as u8);
             out.extend_from_slice(chunk);
@@ -678,76 +679,164 @@ pub fn encode_gif(
     Ok(out)
 }
 
-/// Fast pure-Rust LZW encoder with open-addressed hash table.
-pub fn lzw_encode(indices: &[u8], min_code_size: u8) -> Vec<u8> {
-    let min_code_size = min_code_size.max(2);
-    let clear_code = 1u32 << min_code_size;
-    let eoi_code = clear_code + 1;
-    let init_width = (min_code_size + 1) as u32;
+/// Reusable open-addressed LZW encoder avoiding per-frame table allocation.
+#[derive(Debug)]
+pub struct LzwEncoder {
+    keys: Vec<u32>,
+    vals: Vec<u16>,
+    out: Vec<u8>,
+}
 
-    let mut out = Vec::with_capacity(indices.len() / 2 + 16);
-    let mut bit_buf = 0u64;
-    let mut bit_len = 0u32;
+impl Default for LzwEncoder {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
-    let mut emit = |code: u32, width: u32| {
-        bit_buf |= (code as u64) << bit_len;
-        bit_len += width;
-        while bit_len >= 8 {
-            out.push((bit_buf & 0xFF) as u8);
-            bit_buf >>= 8;
-            bit_len -= 8;
+impl LzwEncoder {
+    const TABLE_SIZE: usize = 8192;
+
+    pub fn new() -> Self {
+        Self {
+            keys: vec![u32::MAX; Self::TABLE_SIZE],
+            vals: vec![0u16; Self::TABLE_SIZE],
+            out: Vec::new(),
         }
-    };
-
-    const TABLE_SIZE: usize = 8192; // Power of 2, > 4096
-    let mut keys = vec![u32::MAX; TABLE_SIZE];
-    let mut vals = vec![0u16; TABLE_SIZE];
-
-    let mut code_size = init_width;
-    let mut next_code = eoi_code + 1;
-
-    emit(clear_code, code_size);
-
-    if !indices.is_empty() {
-        let mut prefix = indices[0] as u32;
-        for &sym in &indices[1..] {
-            let k = (prefix << 8) | (sym as u32);
-            let mut slot = ((k.wrapping_mul(0x9E37_79B1)) >> 19) as usize & (TABLE_SIZE - 1);
-            let mut found = None;
-            while keys[slot] != u32::MAX {
-                if keys[slot] == k {
-                    found = Some(vals[slot] as u32);
-                    break;
-                }
-                slot = (slot + 1) & (TABLE_SIZE - 1);
-            }
-
-            if let Some(code) = found {
-                prefix = code;
-            } else {
-                emit(prefix, code_size);
-                if next_code < 4096 {
-                    keys[slot] = k;
-                    vals[slot] = next_code as u16;
-                    if next_code == (1u32 << code_size) && code_size < 12 {
-                        code_size += 1;
-                    }
-                    next_code += 1;
-                } else {
-                    emit(clear_code, code_size);
-                    keys.fill(u32::MAX);
-                    code_size = init_width;
-                    next_code = eoi_code + 1;
-                }
-                prefix = sym as u32;
-            }
-        }
-        emit(prefix, code_size);
     }
 
-    emit(eoi_code, code_size);
-    if bit_len > 0 {
-        out.push((bit_buf & 0xFF) as u8);
+    pub fn encode(&mut self, indices: &[u8], min_code_size: u8) -> &[u8] {
+        let min_code_size = min_code_size.max(2);
+        let clear_code = 1u32 << min_code_size;
+        let eoi_code = clear_code + 1;
+        let init_width = (min_code_size + 1) as u32;
+
+        self.keys.fill(u32::MAX);
+        self.out.clear();
+        let target_cap = indices.len() / 2 + 16;
+        if self.out.capacity() < target_cap {
+            self.out.reserve(target_cap - self.out.capacity());
+        }
+
+        let mut bit_buf = 0u64;
+        let mut bit_len = 0u32;
+        let out = &mut self.out;
+        let mut emit = |code: u32, width: u32| {
+            bit_buf |= (code as u64) << bit_len;
+            bit_len += width;
+            while bit_len >= 8 {
+                out.push((bit_buf & 0xFF) as u8);
+                bit_buf >>= 8;
+                bit_len -= 8;
+            }
+        };
+
+        let mask = Self::TABLE_SIZE - 1;
+        let mut code_size = init_width;
+        let mut next_code = eoi_code + 1;
+
+        emit(clear_code, code_size);
+
+        if !indices.is_empty() {
+            let mut prefix = indices[0] as u32;
+            for &sym in &indices[1..] {
+                let k = (prefix << 8) | (sym as u32);
+                let mut slot = ((k.wrapping_mul(0x9E37_79B1)) >> 19) as usize & mask;
+                let mut found = None;
+                while self.keys[slot] != u32::MAX {
+                    if self.keys[slot] == k {
+                        found = Some(self.vals[slot] as u32);
+                        break;
+                    }
+                    slot = (slot + 1) & mask;
+                }
+
+                if let Some(code) = found {
+                    prefix = code;
+                } else {
+                    emit(prefix, code_size);
+                    if next_code < 4096 {
+                        self.keys[slot] = k;
+                        self.vals[slot] = next_code as u16;
+                        if next_code == (1u32 << code_size) && code_size < 12 {
+                            code_size += 1;
+                        }
+                        next_code += 1;
+                    } else {
+                        emit(clear_code, code_size);
+                        self.keys.fill(u32::MAX);
+                        code_size = init_width;
+                        next_code = eoi_code + 1;
+                    }
+                    prefix = sym as u32;
+                }
+            }
+            emit(prefix, code_size);
+        }
+
+        emit(eoi_code, code_size);
+        if bit_len > 0 {
+            out.push((bit_buf & 0xFF) as u8);
+        }
+        &self.out
+    }
+}
+
+/// Fast pure-Rust LZW encoder with open-addressed hash table.
+pub fn lzw_encode(indices: &[u8], min_code_size: u8) -> Vec<u8> {
+    let mut enc = LzwEncoder::new();
+    enc.encode(indices, min_code_size).to_vec()
+}
+
+/// Builds a single deterministic Global Color Table for RGB Per-Channel animated GIFs
+/// (`levels^3` exact entries when `levels <= 6`, otherwise a uniform 6×6×6 cube = 216 colors
+/// plus 40 neutral grayscale steps = 256 colors) so ALL frames share one exact palette (`BUG-CORE-02`).
+pub fn build_rgb_global_palette(levels: u8) -> Vec<Rgb> {
+    let lv = levels.clamp(2, 16) as usize;
+    if lv <= 6 {
+        let max = (lv - 1) as f32;
+        let mut pal = Vec::with_capacity(lv * lv * lv);
+        for r in 0..lv {
+            let rv = ((r as f32 / max) * 255.0).round() as u8;
+            for g in 0..lv {
+                let gv = ((g as f32 / max) * 255.0).round() as u8;
+                for b in 0..lv {
+                    let bv = ((b as f32 / max) * 255.0).round() as u8;
+                    pal.push(Rgb::new(rv, gv, bv));
+                }
+            }
+        }
+        pal
+    } else {
+        // Uniform 6×6×6 color cube (216 colors) + 40-step grayscale ramp (256 total).
+        let mut pal = Vec::with_capacity(256);
+        for r in 0..6usize {
+            let rv = (r * 51) as u8;
+            for g in 0..6usize {
+                let gv = (g * 51) as u8;
+                for b in 0..6usize {
+                    let bv = (b * 51) as u8;
+                    pal.push(Rgb::new(rv, gv, bv));
+                }
+            }
+        }
+        for i in 0..40usize {
+            let v = ((i * 255) / 39) as u8;
+            pal.push(Rgb::new(v, v, v));
+        }
+        pal
+    }
+}
+
+/// Maps an RGBA8 frame directly onto `build_rgb_global_palette(levels)` in O(1) per pixel.
+pub fn map_rgba_to_rgb_global_palette(rgba: &[u8], levels: u8) -> Vec<u8> {
+    let lv = levels.clamp(2, 16) as usize;
+    let eff = if lv <= 6 { lv } else { 6 };
+    let mut out = Vec::with_capacity(rgba.len() / 4);
+    for px in rgba.as_chunks::<4>().0 {
+        let ri = ((px[0] as usize * (eff - 1) + 127) / 255).min(eff - 1);
+        let gi = ((px[1] as usize * (eff - 1) + 127) / 255).min(eff - 1);
+        let bi = ((px[2] as usize * (eff - 1) + 127) / 255).min(eff - 1);
+        out.push(((ri * eff + gi) * eff + bi) as u8);
     }
     out
 }

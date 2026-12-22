@@ -54,7 +54,10 @@ fn main() {
         return;
     }
     if opts.show_version {
-        println!("duotone-cli 1.0.0 (Copyright (c) 2026 Sarjekar)");
+        println!(
+            "duotone-cli {} (Copyright (c) 2026 Sarjekar)",
+            env!("CARGO_PKG_VERSION")
+        );
         return;
     }
     if opts.interactive || opts.input.is_none() {
@@ -80,7 +83,26 @@ fn run_single(opts: &CliOptions) -> i32 {
     let mut last_print = Instant::now();
     let quiet = opts.quiet || opts.json;
 
-    let res = render_file(input, opts.output.as_deref(), &opts.cfg, &CANCELLED, |p| {
+    // BUG-CORE-08 fix: apply smart recommended auto-scale when user omitted --scale/--grid-width.
+    let mut cfg = opts.cfg.clone();
+    if !opts.has_explicit_scale {
+        let dims = match detect_media_kind(input) {
+            MediaKind::Image => duotone_core::media::load_image(input)
+                .ok()
+                .map(|i| (i.width, i.height)),
+            MediaKind::Gif => duotone_core::media::load_gif(input)
+                .ok()
+                .map(|g| (g.width, g.height)),
+            MediaKind::Video => duotone_core::media::try_probe_video(input)
+                .ok()
+                .map(|v| (v.width, v.height)),
+        };
+        if let Some((w, h)) = dims {
+            cfg.grid_mode = GridMode::PixelSize(DitherConfig::recommended_scale(w, h));
+        }
+    }
+
+    let res = render_file(input, opts.output.as_deref(), &cfg, &CANCELLED, |p| {
         if quiet {
             return;
         }
@@ -164,7 +186,10 @@ fn run_single(opts: &CliOptions) -> i32 {
 
 fn run_interactive() -> i32 {
     println!("============================================================");
-    println!("  DUOTONE STUDIO CLI v1.0.0 — Copyright (c) 2026 Sarjekar");
+    println!(
+        "  DUOTONE STUDIO CLI v{} — Copyright (c) 2026 Sarjekar",
+        env!("CARGO_PKG_VERSION")
+    );
     println!("  1-Bit & Multi-Tone Dither Studio (Zero-Dependency Rust)");
     println!("============================================================");
     let stdin = io::stdin();

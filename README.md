@@ -1,4 +1,4 @@
-# Duotone — 1-Bit & Multi-Tone Dither Studio (v1.0.0)
+# Duotone — 1-Bit & Multi-Tone Dither Studio (v1.1.0)
 
 > **100% pure zero-dependency Rust** · Portable native Windows 10/11 executables (`duotone.exe` + `duotone-cli.exe`) · Refined **Frutiger Aero** SDF glass UI · Real-time GIF & video playback · Lossless 1/2/4-bit indexed PNG & GIF89a codecs
 
@@ -25,7 +25,7 @@ Created and maintained by **Sarjekar** — <https://github.com/Sarjekar/duotone-
 ## Highlights
 
 - **Zero External Dependencies:** Every `Cargo.toml` in the workspace has empty `[dependencies]`, `[dev-dependencies]`, and `[build-dependencies]` — only Rust `std` plus hand-written Windows OS DLL FFI bindings (`kernel32`, `user32`, `gdi32`, `ole32`, `shell32`, `comdlg32`, and runtime-loaded `dwmapi`/`windowscodecs`).
-- **Compact Portable Binaries:** `duotone.exe` (~780 KB) and `duotone-cli.exe` (~695 KB) with embedded Frutiger Aero glossy orb `.ico`, PE `VS_VERSIONINFO`, and Per-Monitor V2 DPI manifest emitted from pure Rust (`build.rs` COFF `.rsrc`).
+- **Compact Portable Binaries:** Standalone `duotone.exe` (~962 KB) and `duotone-cli.exe` (~812 KB) published directly on GitHub Releases (no zip extraction required), plus an optional portable `.zip` bundle — with embedded Frutiger Aero glossy orb `.ico`, PE `VS_VERSIONINFO` (`1.1.0`), and Per-Monitor V2 DPI manifest emitted from pure Rust (`build.rs` COFF `.rsrc`).
 - **100%-Original Codecs:**
   - Pure-Rust **RFC 1950/1951 Zlib + Deflate** encoder writing true **1-bit, 2-bit, 4-bit, and 8-bit `PLTE` indexed PNGs** as well as lossless 24-bit RGB / 32-bit RGBA PNGs.
   - Pure-Rust **GIF89a streaming LZW codec** supporting sub-frame rects, interlacing, all 4 disposal methods (`Any`, `Keep`, `Background`, `Previous`), transparency, variable centisecond delays (`0 ms` clamped safely), loop counts, and strict **`LZW Minimum Code Size >= 2`**.
@@ -81,16 +81,23 @@ Created and maintained by **Sarjekar** — <https://github.com/Sarjekar/duotone-
 
 ---
 
-## Measured Pure-Rust Multicore Benchmarks
+## Measured Pure-Rust Multicore Benchmarks (v1.1.0 vs. v1.0.0)
 
-Measured in release mode (`opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, Bayer `8×8`, 1-Bit Duotone, reusable `DitherScratch` buffers):
+Measured in release mode (`opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, Windows 11 x64, 28 cores, median of 9 runs, 1-Bit Duotone, reusable `DitherScratch` buffers & persistent worker pool):
 
-| Resolution | Frame Time | Throughput | Peak RSS |
-| :--- | ---: | ---: | ---: |
-| `500 × 500` | **6.20 ms** | **161.2 fps** | 21.5 MB |
-| `720p (1280 × 720)` | **21.49 ms** | **46.5 fps** | 40.9 MB |
-| `1080p (1920 × 1080)` | **46.98 ms** | **21.3 fps** | 76.1 MB |
-| `4K (3840 × 2160)` | **186.21 ms** | **5.4 fps** | 266.0 MB |
+| Workload | Resolution | v1.0.0 | v1.1.0 | Speedup |
+| :--- | :--- | ---: | ---: | ---: |
+| **Bayer 8×8 (`scale=1`)** | `500 × 500` | 12.48 ms | **0.32 ms** | **39.0×** |
+| **Bayer 8×8 (`scale=1`)** | `720p (1280 × 720)` | 41.93 ms | **0.69 ms** | **60.8×** |
+| **Bayer 8×8 (`scale=1`)** | `1080p (1920 × 1080)` | 96.74 ms | **1.68 ms (594.0 fps)** | **57.6×** |
+| **Bayer 8×8 (`scale=1`)** | `4K (3840 × 2160)` | 383.86 ms | **3.79 ms (263.9 fps)** | **101.3×** |
+| **Blue Noise 64×64 (`scale=1`)** | `1080p` | 102.89 ms | **1.52 ms (660.1 fps)** | **67.7×** |
+| **Full Photo Stack (`scale=1`)** | `1080p` | 655.28 ms | **7.96 ms (125.6 fps)** | **82.3×** |
+| **Full Photo Stack (`scale=1`)** | `4K` | 2,610.22 ms | **30.21 ms (33.1 fps)** | **86.4×** |
+
+Zero-alloc preview path (`dither_rgba_frame_preview`, Bayer `8×8`): **`1.01 ms` (991.9 fps)** at 1080p and **`2.48 ms` (403.8 fps)** at 4K. Peak RSS dropped by **59%–67%** (`342.8 → 113.1 MB` at 4K Bayer `scale=1`).
+
+Native Frutiger Aero GUI (`WM_PAINT` avg / p99 at `1314×769`, all 4 cards open): hover **`3.17 / 5.68 ms`** (13.2× faster), scroll **`2.93 / 3.85 ms`** (13.9×), split-divider drag **`3.05 / 3.92 ms`** (13.5×), slider drag **`3.42 / 4.56 ms`** (15.7×, non-blocking async worker), **`0`** unnecessary re-dithers on nav, and **`0%`** idle CPU. See [docs/AUDIT_v1.1.md](docs/AUDIT_v1.1.md) for the complete report and every fixed bug.
 
 ---
 
@@ -102,7 +109,11 @@ Double-click `duotone.exe` or drag and drop any image, animated GIF, or video on
 - `Ctrl+E` — Export lossless output
 - `Ctrl+R` — Reset All to smart recommended defaults for the current media
 - `Space` — Play / Pause live GIF or video playback
-- **Double-click slider** — Reset that individual slider
+- `0` / `F` — Fit image to viewport · `1` — Zoom to `1:1`
+- `Esc` — Close picker modal, cancel inline hex edit, or cancel active drag
+- **Double-click slider** — Reset that individual slider to its recommended default
+- **Click hex label** — Inline edit Ink/Paper hex color (supports `Ctrl+V` paste)
+- **Draggable glass scrollbar** — Scroll right rail cleanly clipped behind the top bar
 - **Mouse wheel** — Zoom canvas (or scroll right control rail)
 - **Double-click canvas** — Toggle Fit ↔ `1:1`
 

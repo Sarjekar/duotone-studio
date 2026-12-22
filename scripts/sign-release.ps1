@@ -9,7 +9,7 @@
       - DUOTONE_TIMESTAMP_URL (default: http://timestamp.digicert.com)
 #>
 param(
-    [string]$DistDir = (Join-Path (Join-Path $PSScriptRoot "..") "dist\duotone-v1.0.0-windows-x64"),
+    [string]$DistDir = (Join-Path (Join-Path $PSScriptRoot "..") "dist\duotone-v1.1.0-windows-x64"),
     [string]$PfxPath = $env:DUOTONE_SIGN_PFX,
     [string]$PfxPassword = $env:DUOTONE_SIGN_PASSWORD,
     [string]$Thumbprint = $env:DUOTONE_SIGN_THUMBPRINT,

@@ -181,7 +181,8 @@ pub fn normalize_channel_mix(mix_pct: [f32; 3]) -> [f32; 3] {
     if sum.abs() < 1e-3 {
         [0.2126, 0.7152, 0.0722]
     } else {
-        let inv = 1.0 / sum;
+        // Use abs(sum) so negative-dominant mixes don't invert channel polarity.
+        let inv = 1.0 / sum.abs();
         [r * inv, g * inv, b * inv]
     }
 }

@@ -1,4 +1,4 @@
-# Building & Signing Duotone Studio v1.0.0
+# Building & Signing Duotone Studio v1.1.0
 
 Copyright (c) 2026 Sarjekar — <https://github.com/Sarjekar/duotone-studio>
 
@@ -24,13 +24,13 @@ Choose **either** supported Windows x64 toolchain:
 powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1
 ```
 
-The script automatically detects the active host target, applies `--remap-path-prefix` to strip local paths from the compiled binaries, builds with `--offline --release`, and packages `dist/duotone-v1.0.0-windows-x64/`:
+The script automatically detects the active host target, applies `--remap-path-prefix` to strip local paths from the compiled binaries, builds with `--offline --release`, and packages `dist/duotone-v1.1.0-windows-x64/` alongside direct standalone downloads and `dist/duotone-v1.1.0-windows-x64.zip`:
 
-- `duotone.exe` (`WINDOWS_GUI` subsystem, embedded `.ico`, `VS_VERSIONINFO`, Per-Monitor V2 DPI manifest)
-- `duotone-cli.exe` (`WINDOWS_CUI` subsystem, embedded `.ico`, `VS_VERSIONINFO`, Per-Monitor V2 DPI manifest)
+- `duotone.exe` (`WINDOWS_GUI` subsystem, embedded `.ico`, `VS_VERSIONINFO` `1.1.0`, Per-Monitor V2 DPI manifest)
+- `duotone-cli.exe` (`WINDOWS_CUI` subsystem, embedded `.ico`, `VS_VERSIONINFO` `1.1.0`, Per-Monitor V2 DPI manifest)
 - `README.md`
 - `LICENSE`
-- `SHA256SUMS.txt`
+- `SHA256SUMS.txt` (unified checksums covering both `.exe` binaries, `.zip`, `README.md`, and `LICENSE`)
 
 To explicitly build for MSVC:
 

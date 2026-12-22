@@ -491,6 +491,10 @@ pub enum OutputSizing {
     Native,
     /// Scale multiplier (`0.5`, `1.0`, `2.0`, `4.0`, etc.).
     Scale(f32),
+    /// Aspect-locked output targeting an explicit width.
+    FitWidth(u32),
+    /// Aspect-locked output targeting an explicit height.
+    FitHeight(u32),
     /// Explicit target `(width, height)` in pixels.
     Custom(u32, u32),
 }
@@ -505,6 +509,16 @@ impl OutputSizing {
                 let m = mult.clamp(0.1, 8.0);
                 let ow = ((w as f32 * m).round() as u32).max(1);
                 let oh = ((h as f32 * m).round() as u32).max(1);
+                (ow, oh)
+            }
+            Self::FitWidth(tw) => {
+                let ow = tw.clamp(1, 16_384);
+                let oh = ((ow as f64 * (h as f64 / w as f64)).round() as u32).clamp(1, 16_384);
+                (ow, oh)
+            }
+            Self::FitHeight(th) => {
+                let oh = th.clamp(1, 16_384);
+                let ow = ((oh as f64 * (w as f64 / h as f64)).round() as u32).clamp(1, 16_384);
                 (ow, oh)
             }
             Self::Custom(cw, ch) => (cw.clamp(1, 16_384), ch.clamp(1, 16_384)),

@@ -121,12 +121,16 @@ fn build_complex_test_gif() -> Vec<u8> {
     out
 }
 
+fn workspace_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
 #[test]
 #[ignore]
 fn gate1_wic_roundtrip_all_pngs() {
-    let dir = Path::new(".verify-tmp/gate1");
+    let dir = workspace_root().join(".verify-tmp/gate1");
     let mut count = 0usize;
-    for entry in fs::read_dir(dir).expect("gate1 dir missing") {
+    for entry in fs::read_dir(&dir).expect("gate1 dir missing") {
         let p = entry.unwrap().path();
         if p.extension().is_some_and(|e| e == "png") {
             let (w, h, rgba) = decode_image_wic(&p).expect("WIC decode failed");
@@ -143,7 +147,7 @@ fn gate1_wic_roundtrip_all_pngs() {
 #[test]
 #[ignore]
 fn gate2_gif_and_video_and_benchmarks() {
-    let root = PathBuf::from(".verify-tmp/gate2");
+    let root = workspace_root().join(".verify-tmp/gate2");
     fs::create_dir_all(&root).unwrap();
 
     // 1. Complex GIF round-trip test.
@@ -396,7 +400,7 @@ fn gate2_gif_and_video_and_benchmarks() {
 #[test]
 #[ignore]
 fn gate3_pe64_audit_release_binaries() {
-    let dir = Path::new("dist/duotone-v1.0.0-windows-x64");
+    let dir = workspace_root().join("dist/duotone-v1.1.0-windows-x64");
     for (name, expected_subsys) in [("duotone.exe", 2u16), ("duotone-cli.exe", 3u16)] {
         let p = dir.join(name);
         let rep = audit_pe64_file(&p).expect("PE64 audit failed");
@@ -432,7 +436,7 @@ fn gate3_pe64_audit_release_binaries() {
         );
         assert!(
             rep.version_contains_version,
-            "{name} missing 1.0.0 in RT_VERSION"
+            "{name} missing 1.1.0 in RT_VERSION"
         );
         assert!(
             rep.manifest_has_per_monitor_v2,

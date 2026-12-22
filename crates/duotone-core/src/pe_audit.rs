@@ -201,8 +201,10 @@ pub fn audit_pe64_bytes(data: &[u8]) -> Result<Pe64Report, String> {
                         .encode_utf16()
                         .flat_map(u16::to_le_bytes)
                         .collect();
-                    let ver_u16: Vec<u8> =
-                        "1.0.0".encode_utf16().flat_map(u16::to_le_bytes).collect();
+                    let ver_u16: Vec<u8> = env!("CARGO_PKG_VERSION")
+                        .encode_utf16()
+                        .flat_map(u16::to_le_bytes)
+                        .collect();
                     for p in payloads {
                         if contains_subslice(p, &author_u16) {
                             version_contains_author = true;

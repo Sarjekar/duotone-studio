@@ -419,6 +419,10 @@ pub(crate) fn parse_args(args: Vec<OsString>) -> Result<CliOptions, String> {
 
     if let (Some(w), Some(h)) = (opts.out_width, opts.out_height) {
         opts.cfg.output_sizing = OutputSizing::Custom(w, h);
+    } else if let Some(w) = opts.out_width {
+        opts.cfg.output_sizing = OutputSizing::FitWidth(w);
+    } else if let Some(h) = opts.out_height {
+        opts.cfg.output_sizing = OutputSizing::FitHeight(h);
     }
 
     Ok(opts)
@@ -470,8 +474,11 @@ fn hex_val(b: u8) -> Option<u8> {
 
 pub(crate) fn print_help() {
     println!(
-        r#"Duotone Studio CLI v1.0.0 — Copyright (c) 2026 Sarjekar
-https://github.com/Sarjekar/duotone-studio
+        "Duotone Studio CLI v{} — Copyright (c) 2026 Sarjekar",
+        env!("CARGO_PKG_VERSION")
+    );
+    println!(
+        r#"https://github.com/Sarjekar/duotone-studio
 
 USAGE:
   duotone-cli.exe [OPTIONS] -i <INPUT> [-o <OUTPUT>]

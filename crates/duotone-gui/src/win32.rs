@@ -31,15 +31,27 @@ pub(crate) const WM_ERASEBKGND: u32 = 0x0014;
 pub(crate) const WM_SETCURSOR: u32 = 0x0020;
 pub(crate) const WM_GETMINMAXINFO: u32 = 0x0024;
 pub(crate) const WM_KEYDOWN: u32 = 0x0100;
+pub(crate) const WM_CHAR: u32 = 0x0102;
 pub(crate) const WM_TIMER: u32 = 0x0113;
 pub(crate) const WM_MOUSEMOVE: u32 = 0x0200;
 pub(crate) const WM_LBUTTONDOWN: u32 = 0x0201;
 pub(crate) const WM_LBUTTONUP: u32 = 0x0202;
 pub(crate) const WM_LBUTTONDBLCLK: u32 = 0x0203;
 pub(crate) const WM_MOUSEWHEEL: u32 = 0x020A;
+pub(crate) const WM_MOUSELEAVE: u32 = 0x02A3;
 pub(crate) const WM_DROPFILES: u32 = 0x0233;
 pub(crate) const WM_DPICHANGED: u32 = 0x02E0;
 pub(crate) const WM_USER: u32 = 0x0400;
+pub(crate) const WM_APP: u32 = 0x8000;
+pub(crate) const WM_APP_PREVIEW_READY: u32 = WM_APP + 1;
+
+pub(crate) const TME_LEAVE: u32 = 0x0002;
+pub(crate) const SWP_NOMOVE: u32 = 0x0002;
+pub(crate) const SWP_NOZORDER: u32 = 0x0004;
+pub(crate) const SWP_NOACTIVATE: u32 = 0x0010;
+pub(crate) const SM_CXSCREEN: i32 = 0;
+pub(crate) const SM_CYSCREEN: i32 = 1;
+pub(crate) const CF_UNICODETEXT: u32 = 13;
 
 pub(crate) const WS_OVERLAPPEDWINDOW: u32 = 0x00CF_0000;
 pub(crate) const WS_VISIBLE: u32 = 0x1000_0000;
@@ -49,12 +61,18 @@ pub(crate) const CS_DBLCLKS: u32 = 0x0008;
 pub(crate) const SW_SHOW: i32 = 5;
 pub(crate) const CW_USEDEFAULT: i32 = -2_147_483_648;
 
+pub(crate) const VK_BACK: usize = 0x08;
+pub(crate) const VK_RETURN: usize = 0x0D;
 pub(crate) const VK_CONTROL: i32 = 0x11;
 pub(crate) const VK_SPACE: usize = 0x20;
 pub(crate) const VK_ESCAPE: usize = 0x1B;
+pub(crate) const VK_0: usize = 0x30;
+pub(crate) const VK_1: usize = 0x31;
 pub(crate) const VK_E: usize = 0x45;
+pub(crate) const VK_F: usize = 0x46;
 pub(crate) const VK_O: usize = 0x4F;
 pub(crate) const VK_R: usize = 0x52;
+pub(crate) const VK_V: usize = 0x56;
 
 pub(crate) const IDC_ARROW: usize = 32512;
 pub(crate) const IDC_IBEAM: usize = 32513;
@@ -221,11 +239,21 @@ struct CHOOSECOLORW {
     lpTemplateName: *const u16,
 }
 
+#[repr(C)]
+pub(crate) struct TRACKMOUSEEVENT {
+    pub cbSize: u32,
+    pub dwFlags: u32,
+    pub hwndTrack: HWND,
+    pub dwHoverTime: u32,
+}
+
 #[link(name = "kernel32", kind = "raw-dylib")]
 unsafe extern "system" {
     pub(crate) fn GetModuleHandleW(name: *const u16) -> HINSTANCE;
     pub(crate) fn LoadLibraryW(name: *const u16) -> HINSTANCE;
     pub(crate) fn GetProcAddress(module: HINSTANCE, name: *const i8) -> *mut c_void;
+    fn GlobalLock(hmem: *mut c_void) -> *mut c_void;
+    fn GlobalUnlock(hmem: *mut c_void) -> i32;
 }
 
 #[link(name = "user32", kind = "raw-dylib")]
@@ -276,6 +304,7 @@ unsafe extern "system" {
     pub(crate) fn SetTimer(hwnd: HWND, id: usize, elapse: u32, cb: *mut c_void) -> usize;
     pub(crate) fn KillTimer(hwnd: HWND, id: usize) -> i32;
     pub(crate) fn GetKeyState(vk: i32) -> i16;
+    pub(crate) fn GetSystemMetrics(n_index: i32) -> i32;
     pub(crate) fn DrawTextW(
         hdc: HDC,
         text: *const u16,
@@ -298,6 +327,12 @@ unsafe extern "system" {
     pub(crate) fn MessageBoxW(hwnd: HWND, text: *const u16, caption: *const u16, utype: u32)
     -> i32;
     pub(crate) fn PostMessageW(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> i32;
+    pub(crate) fn SendMessageW(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT;
+    pub(crate) fn ScreenToClient(hwnd: HWND, pt: *mut POINT) -> i32;
+    pub(crate) fn TrackMouseEvent(tme: *mut TRACKMOUSEEVENT) -> i32;
+    fn OpenClipboard(hwnd: HWND) -> i32;
+    fn GetClipboardData(format: u32) -> *mut c_void;
+    fn CloseClipboard() -> i32;
 }
 
 #[link(name = "gdi32", kind = "raw-dylib")]
@@ -344,6 +379,9 @@ unsafe extern "system" {
     pub(crate) fn SetBkMode(hdc: HDC, mode: i32) -> i32;
     pub(crate) fn SetTextColor(hdc: HDC, color: u32) -> u32;
     pub(crate) fn GetDeviceCaps(hdc: HDC, index: i32) -> i32;
+    pub(crate) fn SaveDC(hdc: HDC) -> i32;
+    pub(crate) fn RestoreDC(hdc: HDC, saved: i32) -> i32;
+    pub(crate) fn IntersectClipRect(hdc: HDC, l: i32, t: i32, r: i32, b: i32) -> i32;
 }
 
 #[link(name = "shell32", kind = "raw-dylib")]
@@ -400,6 +438,32 @@ impl Drop for OwnedIcon {
         if !self.0.is_null() {
             unsafe { DestroyIcon(self.0) };
             self.0 = ptr::null_mut();
+        }
+    }
+}
+
+/// Strict RAII GDI clipping guard (`SaveDC` + `IntersectClipRect`, restored on `Drop`).
+pub(crate) struct DcClipGuard {
+    hdc: HDC,
+    saved: i32,
+}
+
+impl DcClipGuard {
+    pub(crate) fn new(hdc: HDC, x: i32, y: i32, w: i32, h: i32) -> Self {
+        let saved = unsafe { SaveDC(hdc) };
+        if saved != 0 {
+            unsafe {
+                IntersectClipRect(hdc, x, y, x + w.max(0), y + h.max(0));
+            }
+        }
+        Self { hdc, saved }
+    }
+}
+
+impl Drop for DcClipGuard {
+    fn drop(&mut self) {
+        if self.saved != 0 && !self.hdc.is_null() {
+            unsafe { RestoreDC(self.hdc, self.saved) };
         }
     }
 }
@@ -602,10 +666,20 @@ pub(crate) fn draw_text_cleartype(
     }
 }
 
+fn cached_user32() -> usize {
+    static H: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *H.get_or_init(|| unsafe { LoadLibraryW(to_wide_z("user32.dll").as_ptr()) as usize })
+}
+
+fn cached_dwmapi() -> usize {
+    static H: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *H.get_or_init(|| unsafe { LoadLibraryW(to_wide_z("dwmapi.dll").as_ptr()) as usize })
+}
+
 /// Enables Per-Monitor V2 DPI awareness dynamically (Win10 1703+ with graceful fallback).
 pub(crate) fn enable_per_monitor_dpi() {
     unsafe {
-        let user32 = LoadLibraryW(to_wide_z("user32.dll").as_ptr());
+        let user32 = cached_user32() as HINSTANCE;
         if !user32.is_null() {
             if let Ok(name) = CString::new("SetProcessDpiAwarenessContext") {
                 let proc = GetProcAddress(user32, name.as_ptr());
@@ -632,19 +706,23 @@ pub(crate) fn enable_per_monitor_dpi() {
 
 /// Queries per-window DPI dynamically (96 on older Windows).
 pub(crate) fn query_window_dpi(hwnd: HWND) -> u32 {
+    static FN_DPI: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     unsafe {
-        let user32 = LoadLibraryW(to_wide_z("user32.dll").as_ptr());
-        if !user32.is_null()
-            && let Ok(name) = CString::new("GetDpiForWindow")
-        {
-            let proc = GetProcAddress(user32, name.as_ptr());
-            if !proc.is_null() {
-                type Fn = unsafe extern "system" fn(HWND) -> u32;
-                let f: Fn = std::mem::transmute(proc);
-                let d = f(hwnd);
-                if d >= 72 {
-                    return d;
-                }
+        let p = *FN_DPI.get_or_init(|| {
+            let user32 = cached_user32() as HINSTANCE;
+            if !user32.is_null()
+                && let Ok(name) = CString::new("GetDpiForWindow")
+            {
+                return GetProcAddress(user32, name.as_ptr()) as usize;
+            }
+            0
+        });
+        if p != 0 {
+            type Fn = unsafe extern "system" fn(HWND) -> u32;
+            let f: Fn = std::mem::transmute(p);
+            let d = f(hwnd);
+            if d >= 72 {
+                return d;
             }
         }
         let hdc = GetDC(hwnd);
@@ -659,18 +737,21 @@ pub(crate) fn query_window_dpi(hwnd: HWND) -> u32 {
     }
 }
 
-/// Applies native Windows 11/10 DWM attributes dynamically (graceful fallback on Win10).
+/// Applies native Windows 11/10 DWM attributes dynamically (cached `OnceLock`, `BUG-GUI-17`).
 pub(crate) fn apply_dwm_chrome(hwnd: HWND, dark_mode: bool, border_rgb: Rgb) {
+    static FN_DWM: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     unsafe {
-        let dwm = LoadLibraryW(to_wide_z("dwmapi.dll").as_ptr());
-        if dwm.is_null() {
-            return;
-        }
-        let Ok(name) = CString::new("DwmSetWindowAttribute") else {
-            return;
-        };
-        let proc = GetProcAddress(dwm, name.as_ptr());
-        if proc.is_null() {
+        let proc = *FN_DWM.get_or_init(|| {
+            let dwm = cached_dwmapi() as HINSTANCE;
+            if dwm.is_null() {
+                return 0;
+            }
+            let Ok(name) = CString::new("DwmSetWindowAttribute") else {
+                return 0;
+            };
+            GetProcAddress(dwm, name.as_ptr()) as usize
+        });
+        if proc == 0 {
             return;
         }
         type FnSetAttr = unsafe extern "system" fn(HWND, u32, *const c_void, u32) -> i32;
@@ -758,6 +839,18 @@ pub(crate) fn save_file_dialog(hwnd: HWND, default_path: &Path) -> Option<PathBu
     let copy_len = init_w.len().min(file_buf.len() - 1);
     file_buf[..copy_len].copy_from_slice(&init_w[..copy_len]);
     let title = to_wide_z("Export Duotone Output");
+    let ext_lower = default_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    let (filter_idx, def_ext_s) = match ext_lower.as_str() {
+        "gif" => (2u32, "gif"),
+        "mkv" => (3u32, "mkv"),
+        "mp4" => (4u32, "mp4"),
+        _ => (1u32, "png"),
+    };
+    let def_ext = to_wide_z(def_ext_s);
 
     let mut ofn = OPENFILENAMEW {
         lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
@@ -766,7 +859,7 @@ pub(crate) fn save_file_dialog(hwnd: HWND, default_path: &Path) -> Option<PathBu
         lpstrFilter: filter.as_ptr(),
         lpstrCustomFilter: ptr::null_mut(),
         nMaxCustFilter: 0,
-        nFilterIndex: 1,
+        nFilterIndex: filter_idx,
         lpstrFile: file_buf.as_mut_ptr(),
         nMaxFile: file_buf.len() as u32,
         lpstrFileTitle: ptr::null_mut(),
@@ -776,7 +869,7 @@ pub(crate) fn save_file_dialog(hwnd: HWND, default_path: &Path) -> Option<PathBu
         Flags: OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR,
         nFileOffset: 0,
         nFileExtension: 0,
-        lpstrDefExt: ptr::null(),
+        lpstrDefExt: def_ext.as_ptr(),
         lCustData: 0,
         lpfnHook: ptr::null_mut(),
         lpTemplateName: ptr::null(),
@@ -793,14 +886,17 @@ pub(crate) fn save_file_dialog(hwnd: HWND, default_path: &Path) -> Option<PathBu
     }
 }
 
-pub(crate) fn choose_color_dialog(hwnd: HWND, initial: Rgb) -> Option<Rgb> {
-    let mut custom = [0x00FF_FFFFu32; 16];
+pub(crate) fn choose_color_dialog(
+    hwnd: HWND,
+    initial: Rgb,
+    custom_colors: &mut [u32; 16],
+) -> Option<Rgb> {
     let mut cc = CHOOSECOLORW {
         lStructSize: std::mem::size_of::<CHOOSECOLORW>() as u32,
         hwndOwner: hwnd,
         hInstance: ptr::null_mut(),
         rgbResult: initial.to_colorref(),
-        lpCustColors: custom.as_mut_ptr(),
+        lpCustColors: custom_colors.as_mut_ptr(),
         Flags: CC_FULLOPEN | CC_RGBINIT,
         lCustData: 0,
         lpfnHook: ptr::null_mut(),
@@ -810,6 +906,31 @@ pub(crate) fn choose_color_dialog(hwnd: HWND, initial: Rgb) -> Option<Rgb> {
         Some(Rgb::from_colorref(cc.rgbResult))
     } else {
         None
+    }
+}
+
+/// Reads plain UTF-16 text from the Windows clipboard (for inline hex paste).
+pub(crate) fn read_clipboard_text(hwnd: HWND) -> Option<String> {
+    unsafe {
+        if OpenClipboard(hwnd) == 0 {
+            return None;
+        }
+        let mut out = None;
+        let handle = GetClipboardData(CF_UNICODETEXT);
+        if !handle.is_null() {
+            let ptr = GlobalLock(handle) as *const u16;
+            if !ptr.is_null() {
+                let mut len = 0usize;
+                while len < 64 && *ptr.add(len) != 0 {
+                    len += 1;
+                }
+                let slice = std::slice::from_raw_parts(ptr, len);
+                out = Some(String::from_utf16_lossy(slice));
+                GlobalUnlock(handle);
+            }
+        }
+        CloseClipboard();
+        out
     }
 }
 

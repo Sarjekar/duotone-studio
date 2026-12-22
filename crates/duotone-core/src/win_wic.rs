@@ -296,6 +296,12 @@ pub fn decode_image_wic(path: &Path) -> Result<(u32, u32, Vec<u8>), String> {
     let total = (stride as usize)
         .checked_mul(h as usize)
         .ok_or_else(|| "Image buffer overflow".to_string())?;
+    // BUG-CORE-09 fix: guard `total as u32` cast and cap absurdly huge image allocations.
+    if total > u32::MAX as usize || total > 512 * 1024 * 1024 {
+        return Err(format!(
+            "Image dimensions {w}x{h} exceed 512 MB safety limit"
+        ));
+    }
     let mut rgba = vec![0u8; total];
 
     let hr = unsafe {

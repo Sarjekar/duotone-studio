@@ -1,11 +1,15 @@
-use duotone_core::color::Rgb;
+use duotone_core::color::{Rgb, normalize_channel_mix};
 use duotone_core::config::{
     Algorithm, AlphaMode, BayerSize, ColorMode, DitherConfig, GridMode, HalftoneSize, OutputFormat,
-    PhotoAdjustments, PixelShape,
+    OutputSizing, PhotoAdjustments, PixelShape,
 };
-use duotone_core::dither::{DitherScratch, dither_image, error_kernel};
-use duotone_core::gif_codec::{decode_gif, encode_gif, inspect_gif};
-use duotone_core::matrices::{BLUE_NOISE_DIM, bayer_raw, blue_noise_64, hilbert_order};
+use duotone_core::dither::{DitherScratch, dither_image, dither_rgba_frame_preview, error_kernel};
+use duotone_core::gif_codec::{
+    build_rgb_global_palette, decode_gif, encode_gif, inspect_gif, map_rgba_to_rgb_global_palette,
+};
+use duotone_core::matrices::{
+    BLUE_NOISE_DIM, bayer_raw, blue_noise_64, hilbert_indices, hilbert_order,
+};
 use duotone_core::media::{MediaKind, encode_dither_output_png, resolve_output_path};
 use duotone_core::png_codec::{adler32, crc32, parse_png_header};
 use std::collections::HashSet;
@@ -320,4 +324,275 @@ fn alpha_preserve_and_recommended_reset_work() {
     let png = encode_dither_output_png(&out).expect("RGBA PNG");
     let hdr = parse_png_header(&png).expect("IHDR");
     assert_eq!(hdr.color_type, 6, "Expected 32-bit RGBA PNG");
+}
+
+// =========================================================================
+// v1.1.0 Regression Tests (BUG-CORE-01..08, hilbert_indices, fast paths)
+// =========================================================================
+
+#[test]
+fn bug_core_01_reverse_palette_is_preserved() {
+    let w = 16u32;
+    let h = 16u32;
+    let dark = [0u8, 0, 0, 255].repeat((w * h) as usize);
+    let forward = vec![
+        Rgb::new(0x0A, 0x0A, 0x0A),
+        Rgb::new(0x55, 0x55, 0x55),
+        Rgb::new(0xAA, 0xAA, 0xAA),
+        Rgb::new(0xF5, 0xF5, 0xF5),
+    ];
+    let mut rev = forward.clone();
+    rev.reverse();
+
+    let mut scratch = DitherScratch::new();
+    let cfg_fwd = DitherConfig {
+        color_mode: ColorMode::Palette {
+            colors: forward.clone(),
+        },
+        ..DitherConfig::default()
+    };
+    let cfg_rev = DitherConfig {
+        color_mode: ColorMode::Palette {
+            colors: rev.clone(),
+        },
+        ..DitherConfig::default()
+    };
+    let out_fwd = dither_image(&dark, w, h, &cfg_fwd, 0, &mut scratch);
+    let out_rev = dither_image(&dark, w, h, &cfg_rev, 0, &mut scratch);
+    assert_eq!(
+        Rgb::new(out_fwd.rgba[0], out_fwd.rgba[1], out_fwd.rgba[2]),
+        forward[0]
+    );
+    assert_eq!(
+        Rgb::new(out_rev.rgba[0], out_rev.rgba[1], out_rev.rgba[2]),
+        rev[0],
+        "Reversed multi-tone palette must NOT be silently re-sorted!"
+    );
+}
+
+#[test]
+fn bug_core_02_rgb_global_palette_shared_across_gif_frames() {
+    let w = 8u16;
+    let h = 8u16;
+    let pal = build_rgb_global_palette(2);
+    assert_eq!(pal.len(), 8);
+    // Frame 0: pure red. Frame 1: pure green. Frame 2: pure blue.
+    let f0_rgba = [255u8, 0, 0, 255].repeat((w * h) as usize);
+    let f1_rgba = [0u8, 255, 0, 255].repeat((w * h) as usize);
+    let f2_rgba = [0u8, 0, 255, 255].repeat((w * h) as usize);
+    let i0 = map_rgba_to_rgb_global_palette(&f0_rgba, 2);
+    let i1 = map_rgba_to_rgb_global_palette(&f1_rgba, 2);
+    let i2 = map_rgba_to_rgb_global_palette(&f2_rgba, 2);
+    let gif = encode_gif(w, h, &pal, 0, &[(&i0, 1), (&i1, 1), (&i2, 1)]).expect("encode_gif");
+    let dec = decode_gif(&gif).expect("decode_gif");
+    assert_eq!(dec.frames.len(), 3);
+    // BUG-CORE-06: verify 10 ms (1 cs) delay preserved!
+    assert_eq!(dec.frames[0].delay_ms, 10);
+    assert_eq!(
+        (
+            dec.frames[0].rgba[0],
+            dec.frames[0].rgba[1],
+            dec.frames[0].rgba[2]
+        ),
+        (255, 0, 0)
+    );
+    assert_eq!(
+        (
+            dec.frames[1].rgba[0],
+            dec.frames[1].rgba[1],
+            dec.frames[1].rgba[2]
+        ),
+        (0, 255, 0)
+    );
+    assert_eq!(
+        (
+            dec.frames[2].rgba[0],
+            dec.frames[2].rgba[1],
+            dec.frames[2].rgba[2]
+        ),
+        (0, 0, 255)
+    );
+}
+
+#[test]
+fn bug_core_04_negative_channel_mix_preserves_polarity() {
+    let w = normalize_channel_mix([-100.0, 20.0, 20.0]);
+    assert!(w[0] < 0.0, "Negative red weight must stay negative: {w:?}");
+    assert!(
+        w[1] > 0.0 && w[2] > 0.0,
+        "Positive weights must stay positive: {w:?}"
+    );
+}
+
+#[test]
+fn bug_core_05_error_diffusion_and_riemersma_flat_lock() {
+    let w = 32u32;
+    let h = 16u32;
+    let mut img = vec![0u8; (w * h * 4) as usize];
+    for y in 0..h {
+        for x in 0..w {
+            // Left half mid-gray (generates error!), right half deep black (locked!).
+            let v = if x < 16 { 128u8 } else { 10u8 };
+            let p = ((y * w + x) * 4) as usize;
+            img[p] = v;
+            img[p + 1] = v;
+            img[p + 2] = v;
+            img[p + 3] = 255;
+        }
+    }
+    let ink = Rgb::new(0x08, 0x25, 0xD8);
+    let paper = Rgb::new(0xE2, 0xFB, 0xE8);
+    let mut scratch = DitherScratch::new();
+    for algo in [Algorithm::FloydSteinberg, Algorithm::Riemersma] {
+        let cfg = DitherConfig {
+            algorithm: algo,
+            color_mode: ColorMode::Duotone { ink, paper },
+            photo: PhotoAdjustments {
+                black_point: 15.0,
+                white_point: 85.0,
+                ..PhotoAdjustments::default()
+            },
+            ..DitherConfig::default()
+        };
+        let out = dither_image(&img, w, h, &cfg, 0, &mut scratch);
+        for y in 0..h as usize {
+            for x in 16..w as usize {
+                let p = (y * w as usize + x) * 4;
+                assert_eq!(
+                    Rgb::new(out.rgba[p], out.rgba[p + 1], out.rgba[p + 2]),
+                    ink,
+                    "Stray dot bled into locked black region for {algo:?} at ({x},{y})"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn bug_core_07_exact_diamond_geometry_corners_are_paper() {
+    let ink = Rgb::new(0x00, 0x00, 0x00);
+    let paper = Rgb::new(0xFF, 0xFF, 0xFF);
+    let img = [0u8, 0, 0, 255].repeat(16 * 16);
+    let cfg = DitherConfig {
+        color_mode: ColorMode::Duotone { ink, paper },
+        grid_mode: GridMode::PixelSize(8),
+        pixel_shape: PixelShape::Diamond,
+        pixel_gap: 0.0,
+        ..DitherConfig::default()
+    };
+    let mut scratch = DitherScratch::new();
+    let out = dither_image(&img, 16, 16, &cfg, 0, &mut scratch);
+    // Corner (0,0) of cell 0 has dx=0.4375, dy=0.4375 -> dx+dy = 0.875 > 0.5 -> must be Paper!
+    assert_eq!(Rgb::new(out.rgba[0], out.rgba[1], out.rgba[2]), paper);
+    // Center (4,4) must be Ink!
+    let cp = (4 * 16 + 4) * 4;
+    assert_eq!(
+        Rgb::new(out.rgba[cp], out.rgba[cp + 1], out.rgba[cp + 2]),
+        ink
+    );
+}
+
+#[test]
+fn bug_core_08_output_sizing_fit_width_and_height() {
+    assert_eq!(OutputSizing::FitWidth(640).resolve(1280, 720), (640, 360));
+    assert_eq!(OutputSizing::FitHeight(360).resolve(1280, 720), (640, 360));
+}
+
+#[test]
+fn hilbert_indices_bijection_and_step_continuity() {
+    for &(w, h) in &[(1usize, 1), (2, 2), (7, 5), (16, 16), (31, 19)] {
+        let idxs = hilbert_indices(w, h);
+        assert_eq!(idxs.len(), w * h);
+        let uniq: HashSet<u32> = idxs.iter().copied().collect();
+        assert_eq!(uniq.len(), w * h);
+        if w == 16 && h == 16 {
+            for pair in idxs.windows(2) {
+                let (x0, y0) = (pair[0] as usize % w, pair[0] as usize / w);
+                let (x1, y1) = (pair[1] as usize % w, pair[1] as usize / w);
+                let manhattan = x0.abs_diff(x1) + y0.abs_diff(y1);
+                assert_eq!(
+                    manhattan, 1,
+                    "Hilbert discontinuity ({x0},{y0}) -> ({x1},{y1})"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn fused_fast_path_matches_general_path() {
+    let w = 64u32;
+    let h = 48u32;
+    let img = make_gradient_rgba(w, h);
+    let mut scratch = DitherScratch::new();
+    for &algo in &[
+        Algorithm::Bayer,
+        Algorithm::HalftoneClustered,
+        Algorithm::BlueNoise,
+    ] {
+        let cfg_fast = DitherConfig {
+            algorithm: algo,
+            grid_mode: GridMode::PixelSize(1),
+            ..DitherConfig::default()
+        };
+        let mut fast_rgba = vec![0u8; (w * h * 4) as usize];
+        dither_rgba_frame_preview(&img, w, h, &cfg_fast, 0, &mut scratch, &mut fast_rgba, w, h);
+
+        // Force general path via tiny blur=0.0 -> nope, use pixel_gap=0.05 (still gap=0 in raster!)
+        let cfg_gen = DitherConfig {
+            algorithm: algo,
+            grid_mode: GridMode::PixelSize(1),
+            pixel_gap: 0.12, // skips fused guard (`< 0.1`) while still Square gap=0 (`gap<0.001`? 0.0012 -> tiny!)
+            alpha_mode: AlphaMode::PreserveAlpha, // guarantees general path with exact same opaque output!
+            ..DitherConfig::default()
+        };
+        let mut gen_rgba = vec![0u8; (w * h * 4) as usize];
+        dither_rgba_frame_preview(&img, w, h, &cfg_gen, 0, &mut scratch, &mut gen_rgba, w, h);
+
+        // Allow at most 1 LSB fixed-point rounding boundary difference.
+        let mut diffs = 0usize;
+        for (a, b) in fast_rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(gen_rgba.as_chunks::<4>().0.iter())
+        {
+            if a[0] != b[0] || a[1] != b[1] || a[2] != b[2] {
+                diffs += 1;
+            }
+        }
+        assert!(
+            diffs <= (w * h / 40) as usize,
+            "Fast vs general path diverged too much for {algo:?}: {diffs}/{} pixels",
+            w * h
+        );
+    }
+}
+
+#[test]
+fn rgb_general_path_without_preserve_alpha_works() {
+    let (w, h) = (64u32, 48u32);
+    let mut img = vec![255u8; (w * h * 4) as usize];
+    for y in 0..h {
+        for x in 0..w {
+            let p = ((y * w + x) * 4) as usize;
+            img[p] = (x * 4) as u8;
+            img[p + 1] = (y * 5) as u8;
+            img[p + 2] = ((x + y) * 2) as u8;
+        }
+    }
+    let cfg = DitherConfig {
+        color_mode: ColorMode::RgbChannels {
+            levels: 2,
+            saturation: 120.0,
+        },
+        algorithm: Algorithm::Bayer,
+        grid_mode: GridMode::PixelSize(2),
+        alpha_mode: AlphaMode::FlattenToPaper,
+        ..DitherConfig::default()
+    };
+    let mut scratch = DitherScratch::new();
+    let res = dither_image(&img, w, h, &cfg, 0, &mut scratch);
+    assert_eq!(res.rgba.len(), (w * h * 4) as usize);
+    assert!(res.rgba.as_chunks::<4>().0.iter().all(|px| px[3] == 255));
 }

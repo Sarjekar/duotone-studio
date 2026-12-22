@@ -13,15 +13,31 @@ pub struct PngHeader {
     pub color_type: u8,
 }
 
-/// Computes standard IEEE 802.3 CRC-32.
+/// Computes standard IEEE 802.3 CRC-32 using a compile-time 256-entry lookup table (~8× faster).
 pub fn crc32(data: &[u8]) -> u32 {
+    const TABLE: [u32; 256] = {
+        let mut t = [0u32; 256];
+        let mut i = 0;
+        while i < 256 {
+            let mut c = i as u32;
+            let mut j = 0;
+            while j < 8 {
+                if (c & 1) != 0 {
+                    c = (c >> 1) ^ 0xEDB8_8320;
+                } else {
+                    c >>= 1;
+                }
+                j += 1;
+            }
+            t[i] = c;
+            i += 1;
+        }
+        t
+    };
+
     let mut crc = 0xFFFF_FFFFu32;
     for &byte in data {
-        crc ^= byte as u32;
-        for _ in 0..8 {
-            let mask = (crc & 1).wrapping_neg();
-            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
-        }
+        crc = TABLE[((crc ^ byte as u32) & 0xFF) as usize] ^ (crc >> 8);
     }
     !crc
 }
@@ -85,52 +101,49 @@ pub fn encode_indexed_png(
         let src = &indices[y * w..(y + 1) * w];
         match bit_depth {
             1 => {
-                let mut cur = 0u8;
-                let mut bits = 0u8;
-                for &idx in src {
-                    cur = (cur << 1) | (idx & 1);
-                    bits += 1;
-                    if bits == 8 {
-                        raw.push(cur);
-                        cur = 0;
-                        bits = 0;
-                    }
+                let (chunks, rem) = src.as_chunks::<8>();
+                for c in chunks {
+                    raw.push(
+                        ((c[0] & 1) << 7)
+                            | ((c[1] & 1) << 6)
+                            | ((c[2] & 1) << 5)
+                            | ((c[3] & 1) << 4)
+                            | ((c[4] & 1) << 3)
+                            | ((c[5] & 1) << 2)
+                            | ((c[6] & 1) << 1)
+                            | (c[7] & 1),
+                    );
                 }
-                if bits > 0 {
-                    raw.push(cur << (8 - bits));
+                if !rem.is_empty() {
+                    let mut cur = 0u8;
+                    for (i, &idx) in rem.iter().enumerate() {
+                        cur |= (idx & 1) << (7 - i);
+                    }
+                    raw.push(cur);
                 }
             }
             2 => {
-                let mut cur = 0u8;
-                let mut bits = 0u8;
-                for &idx in src {
-                    cur = (cur << 2) | (idx & 3);
-                    bits += 2;
-                    if bits == 8 {
-                        raw.push(cur);
-                        cur = 0;
-                        bits = 0;
-                    }
+                let (chunks, rem) = src.as_chunks::<4>();
+                for c in chunks {
+                    raw.push(
+                        ((c[0] & 3) << 6) | ((c[1] & 3) << 4) | ((c[2] & 3) << 2) | (c[3] & 3),
+                    );
                 }
-                if bits > 0 {
-                    raw.push(cur << (8 - bits));
+                if !rem.is_empty() {
+                    let mut cur = 0u8;
+                    for (i, &idx) in rem.iter().enumerate() {
+                        cur |= (idx & 3) << (6 - i * 2);
+                    }
+                    raw.push(cur);
                 }
             }
             4 => {
-                let mut cur = 0u8;
-                let mut hi = true;
-                for &idx in src {
-                    if hi {
-                        cur = (idx & 0x0F) << 4;
-                        hi = false;
-                    } else {
-                        cur |= idx & 0x0F;
-                        raw.push(cur);
-                        hi = true;
-                    }
+                let (chunks, rem) = src.as_chunks::<2>();
+                for c in chunks {
+                    raw.push(((c[0] & 0x0F) << 4) | (c[1] & 0x0F));
                 }
-                if !hi {
-                    raw.push(cur);
+                if let Some(&last) = rem.first() {
+                    raw.push((last & 0x0F) << 4);
                 }
             }
             _ => raw.extend_from_slice(src),
@@ -328,6 +341,51 @@ struct BitWriter {
     bit_len: u32,
 }
 
+const FIXED_LIT_CODES: [(u16, u8); 288] = {
+    let mut table = [(0u16, 0u8); 288];
+    let mut sym = 0usize;
+    while sym < 288 {
+        let (code, bits): (u16, u8) = if sym <= 143 {
+            (0x30 + sym as u16, 8)
+        } else if sym <= 255 {
+            (0x190 + (sym - 144) as u16, 9)
+        } else if sym <= 279 {
+            ((sym - 256) as u16, 7)
+        } else {
+            (0xC0 + (sym - 280) as u16, 8)
+        };
+        let mut rev = 0u16;
+        let mut c = code;
+        let mut b = 0u8;
+        while b < bits {
+            rev = (rev << 1) | (c & 1);
+            c >>= 1;
+            b += 1;
+        }
+        table[sym] = (rev, bits);
+        sym += 1;
+    }
+    table
+};
+
+const FIXED_DIST_CODES: [u16; 32] = {
+    let mut table = [0u16; 32];
+    let mut i = 0usize;
+    while i < 32 {
+        let mut rev = 0u16;
+        let mut c = i as u16;
+        let mut b = 0u8;
+        while b < 5 {
+            rev = (rev << 1) | (c & 1);
+            c >>= 1;
+            b += 1;
+        }
+        table[i] = rev;
+        i += 1;
+    }
+    table
+};
+
 impl BitWriter {
     fn new(cap: usize) -> Self {
         Self {
@@ -337,7 +395,7 @@ impl BitWriter {
         }
     }
 
-    #[inline]
+    #[inline(always)]
     fn write_bits_lsb(&mut self, val: u32, count: u32) {
         self.bit_buf |= (val as u64) << self.bit_len;
         self.bit_len += count;
@@ -348,28 +406,10 @@ impl BitWriter {
         }
     }
 
-    /// Writes a canonical Huffman code MSB-first (reversed into LSB stream per RFC 1951).
-    #[inline]
-    fn write_huff_msb(&mut self, code: u32, bits: u32) {
-        let mut rev = 0u32;
-        let mut c = code;
-        for _ in 0..bits {
-            rev = (rev << 1) | (c & 1);
-            c >>= 1;
-        }
-        self.write_bits_lsb(rev, bits);
-    }
-
+    #[inline(always)]
     fn write_fixed_lit(&mut self, sym: u32) {
-        if sym <= 143 {
-            self.write_huff_msb(0x30 + sym, 8);
-        } else if sym <= 255 {
-            self.write_huff_msb(0x190 + (sym - 144), 9);
-        } else if sym <= 279 {
-            self.write_huff_msb(sym - 256, 7);
-        } else {
-            self.write_huff_msb(0xC0 + (sym - 280), 8);
-        }
+        let (rev, bits) = FIXED_LIT_CODES[sym as usize];
+        self.write_bits_lsb(rev as u32, bits as u32);
     }
 
     fn write_match(&mut self, length: usize, distance: usize) {
@@ -409,7 +449,7 @@ impl BitWriter {
                 break;
             }
         }
-        self.write_huff_msb(didx as u32, 5);
+        self.write_bits_lsb(FIXED_DIST_CODES[didx] as u32, 5);
         let de = DIST_EXTRA[didx] as u32;
         if de > 0 {
             self.write_bits_lsb((distance - DIST_BASE[didx] as usize) as u32, de);

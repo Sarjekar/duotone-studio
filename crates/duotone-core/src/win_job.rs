@@ -76,6 +76,9 @@ pub struct JobObject {
     handle: *mut c_void,
 }
 
+// Win32 Job Object kernel handles are safe to transfer across threads.
+unsafe impl Send for JobObject {}
+
 impl JobObject {
     pub fn new_kill_on_close() -> Option<Self> {
         unsafe {
@@ -357,7 +360,8 @@ pub fn spawn_video_decoder(
     cmd.args(["-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        // BUG-CORE-03 fix: prevent 4 KB stderr pipe buffer deadlock on decoder warnings.
+        .stderr(Stdio::null())
         .creation_flags(CREATE_NO_WINDOW);
 
     let child = cmd
@@ -467,17 +471,26 @@ fn run_video_pipe_pass(
     let dec_job = JobObject::new_kill_on_close();
     let enc_job = JobObject::new_kill_on_close();
 
-    // 1. Spawn decoder (raw rgb24).
+    // 1. Spawn decoder (raw rgb24, VFR-safe passthrough).
     let mut dec_cmd = Command::new(&tools.ffmpeg);
     dec_cmd
         .args(["-v", "error", "-nostdin", "-i"])
         .arg(input)
         .args([
-            "-map", "0:v:0", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1",
+            "-map",
+            "0:v:0",
+            "-fps_mode",
+            "passthrough",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "pipe:1",
         ])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        // BUG-CORE-03 fix: prevent stderr pipe deadlock when decoder emits warnings.
+        .stderr(Stdio::null())
         .creation_flags(CREATE_NO_WINDOW);
     let mut dec = dec_cmd
         .spawn()
@@ -597,6 +610,14 @@ fn run_video_pipe_pass(
 
     let mut dec_out = dec.stdout.take().ok_or("Missing decoder stdout")?;
     let mut enc_in = enc.stdin.take().ok_or("Missing encoder stdin")?;
+    // BUG-CORE-03 fix: drain encoder stderr concurrently so it can never deadlock on >4KB messages.
+    let enc_stderr_handle = enc.stderr.take().map(|mut s| {
+        std::thread::spawn(move || {
+            let mut buf = String::new();
+            let _ = s.read_to_string(&mut buf);
+            buf
+        })
+    });
 
     let in_rgb_len = (in_w as usize) * (in_h as usize) * 3;
     let out_rgb_len = (out_w as usize) * (out_h as usize) * 3;
@@ -641,7 +662,7 @@ fn run_video_pipe_pass(
             in_rgba[p + 3] = 255;
         }
 
-        dither_rgba_frame(
+        crate::dither::dither_rgba_frame_preview(
             &in_rgba,
             in_w,
             in_h,
@@ -680,11 +701,13 @@ fn run_video_pipe_pass(
         return Err(err);
     }
     if !enc_status.success() {
-        let mut stderr = String::new();
-        if let Some(mut s) = enc.stderr.take() {
-            let _ = s.read_to_string(&mut stderr);
-        }
+        let stderr = enc_stderr_handle
+            .and_then(|h| h.join().ok())
+            .unwrap_or_default();
         return Err(format!("ffmpeg encoder failed: {}", stderr.trim()));
+    }
+    if let Some(h) = enc_stderr_handle {
+        let _ = h.join();
     }
     Ok(frame_idx)
 }
@@ -707,7 +730,7 @@ fn export_video_to_gif(
         .map(|c| (c as f64).min(info.fps))
         .unwrap_or(info.fps)
         .max(1.0);
-    let delay_cs = ((100.0 / effective_fps).round().clamp(2.0, 65535.0)) as u16;
+    let delay_cs = ((100.0 / effective_fps).round().clamp(1.0, 65535.0)) as u16;
 
     let (mut dec, job) = spawn_video_decoder(tools, input, info.width, info.height, None, fps_cap)?;
     let mut stdout = dec.stdout.take().ok_or("Missing decoder stdout")?;
@@ -721,7 +744,10 @@ fn export_video_to_gif(
     let mut gif_palette = match &cfg.color_mode {
         ColorMode::Duotone { ink, paper } => vec![*ink, *paper],
         ColorMode::Palette { colors } => colors.clone(),
-        ColorMode::RgbChannels { .. } => Vec::new(),
+        // BUG-CORE-02 fix: single shared global RGB palette across ALL frames!
+        ColorMode::RgbChannels { levels, .. } => {
+            crate::gif_codec::build_rgb_global_palette(*levels)
+        }
     };
     let mut frame_indices: Vec<Vec<u8>> = Vec::new();
     let start = Instant::now();
@@ -768,6 +794,10 @@ fn export_video_to_gif(
                 gif_palette = p;
             }
             frame_indices.push(idx);
+        } else if let ColorMode::RgbChannels { levels, .. } = cfg.color_mode {
+            frame_indices.push(crate::gif_codec::map_rgba_to_rgb_global_palette(
+                &out_rgba, levels,
+            ));
         } else {
             let (p, idx) = quantize_rgb_palette_exact(&out_rgba, 256);
             if gif_palette.is_empty() {
