@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 138 34" width="138" height="34" role="img" aria-label="18 Algorithms">
+  <title>18 Algorithms</title>
+  <defs>
+    <linearGradient id="p-cb-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3FB0FF"/>
+      <stop offset="50%" stop-color="#1472E8"/>
+      <stop offset="100%" stop-color="#0B4CC0"/>
+    </linearGradient>
+    <linearGradient id="p-cb-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.54"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="2" width="136" height="30" rx="15" fill="#062B6E" fill-opacity="0.22"/>
+  <rect x="1" y="1" width="136" height="30" rx="15" fill="url(#p-cb-body)" stroke="#0A3F9E" stroke-width="1"/>
+  <rect x="6" y="2.5" width="126" height="14" rx="7" fill="url(#p-cb-gloss)"/>
+  <!-- 2x2 Bayer pixel icon -->
+  <rect x="16" y="10.5" width="5" height="5" rx="1" fill="#FFFFFF"/>
+  <rect x="22.5" y="10.5" width="5" height="5" rx="1" fill="#FFFFFF" fill-opacity="0.38"/>
+  <rect x="16" y="17" width="5" height="5" rx="1" fill="#FFFFFF" fill-opacity="0.38"/>
+  <rect x="22.5" y="17" width="5" height="5" rx="1" fill="#FFFFFF"/>
+  <text x="79" y="20.5" text-anchor="middle" font-family="'Segoe UI', 'Frutiger', system-ui, -apple-system, sans-serif" font-size="12.6" font-weight="700" fill="#FFFFFF">18 Algorithms</text>
+</svg>

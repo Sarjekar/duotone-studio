@@ -1,0 +1,228 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Duotone Studio v1.1.0 — Dark Aero Midnight Banner">
+  <title>Duotone Studio v1.1.0</title>
+  <defs>
+    <clipPath id="d-frame-clip">
+      <rect x="2" y="2" width="1196" height="316" rx="22" ry="22"/>
+    </clipPath>
+    <clipPath id="d-card-clip">
+      <rect x="52" y="38" width="1096" height="244" rx="22" ry="22"/>
+    </clipPath>
+    <clipPath id="d-orb-clip">
+      <circle cx="158" cy="160" r="62"/>
+    </clipPath>
+    <clipPath id="d-swatch-clip">
+      <rect x="932" y="94" width="176" height="122" rx="16" ry="16"/>
+    </clipPath>
+
+    <linearGradient id="d-sky-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#091728"/>
+      <stop offset="50%" stop-color="#0E2744"/>
+      <stop offset="100%" stop-color="#0B2D38"/>
+    </linearGradient>
+
+    <linearGradient id="d-aurora-1" x1="0" y1="0" x2="1" y2="0.3">
+      <stop offset="0%" stop-color="#1A8FE8" stop-opacity="0.04"/>
+      <stop offset="35%" stop-color="#22B8FF" stop-opacity="0.28"/>
+      <stop offset="72%" stop-color="#28DC9C" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#28DC9C" stop-opacity="0.02"/>
+    </linearGradient>
+
+    <linearGradient id="d-aurora-2" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1AD898" stop-opacity="0.04"/>
+      <stop offset="44%" stop-color="#26B8FF" stop-opacity="0.20"/>
+      <stop offset="80%" stop-color="#78CEFF" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#78CEFF" stop-opacity="0.02"/>
+    </linearGradient>
+
+    <radialGradient id="d-bokeh-cyan" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#28A8FF" stop-opacity="0.42"/>
+      <stop offset="58%" stop-color="#1E8AE0" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#1E8AE0" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="d-bokeh-mint" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#2CE09E" stop-opacity="0.34"/>
+      <stop offset="62%" stop-color="#22BA88" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#22BA88" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="d-bokeh-ice" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#90DCFF" stop-opacity="0.28"/>
+      <stop offset="60%" stop-color="#60BAEE" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#60BAEE" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="d-glass-card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E3F60" stop-opacity="0.78"/>
+      <stop offset="54%" stop-color="#142C45" stop-opacity="0.74"/>
+      <stop offset="100%" stop-color="#0E2336" stop-opacity="0.80"/>
+    </linearGradient>
+
+    <linearGradient id="d-card-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#A6DEFF" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#A6DEFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <radialGradient id="d-orb-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#32B8FF" stop-opacity="0.52"/>
+      <stop offset="58%" stop-color="#1A88E8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#1A88E8" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="d-orb-body" cx="38%" cy="30%" r="72%">
+      <stop offset="0%" stop-color="#68E2FF"/>
+      <stop offset="34%" stop-color="#1490F0"/>
+      <stop offset="72%" stop-color="#083CD8"/>
+      <stop offset="100%" stop-color="#051B78"/>
+    </radialGradient>
+
+    <radialGradient id="d-orb-caustic" cx="52%" cy="92%" r="58%">
+      <stop offset="0%" stop-color="#6AF5B4" stop-opacity="0.88"/>
+      <stop offset="55%" stop-color="#2CD4C4" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#2CD4C4" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="d-orb-dome" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.86"/>
+      <stop offset="65%" stop-color="#D6F4FF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="d-aqua-pill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38BEFF"/>
+      <stop offset="52%" stop-color="#0C82E2"/>
+      <stop offset="100%" stop-color="#065AB4"/>
+    </linearGradient>
+
+    <linearGradient id="d-eyebrow-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1B4268" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#112B48" stop-opacity="0.92"/>
+    </linearGradient>
+
+    <linearGradient id="d-bubble-fill" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#A6E4FF" stop-opacity="0.36"/>
+      <stop offset="55%" stop-color="#34A8EC" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#44E8A8" stop-opacity="0.18"/>
+    </linearGradient>
+
+    <pattern id="d-bayer-orb" width="12" height="12" patternUnits="userSpaceOnUse">
+      <rect x="0" y="0" width="6" height="6" fill="#E2FBE8" fill-opacity="0.68"/>
+      <rect x="6" y="6" width="6" height="6" fill="#E2FBE8" fill-opacity="0.50"/>
+    </pattern>
+
+    <pattern id="d-dither-1" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect x="0" y="0" width="4" height="4" fill="#1878F0"/>
+      <rect x="4" y="4" width="4" height="4" fill="#1878F0"/>
+    </pattern>
+    <pattern id="d-dither-2" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect x="0" y="0" width="4" height="4" fill="#32C0FF"/>
+    </pattern>
+    <pattern id="d-dither-3" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#0B3B96"/>
+      <rect x="0" y="0" width="4" height="4" fill="#B8F6DE"/>
+    </pattern>
+    <pattern id="d-dither-4" width="10" height="10" patternUnits="userSpaceOnUse">
+      <circle cx="5" cy="5" r="3.1" fill="#46E0A8"/>
+    </pattern>
+  </defs>
+
+  <!-- Outer Dark Aero Backdrop -->
+  <g clip-path="url(#d-frame-clip)">
+    <rect x="0" y="0" width="1200" height="320" fill="url(#d-sky-bg)"/>
+
+    <!-- Aurora Bokeh Blooms -->
+    <circle cx="150" cy="54" r="200" fill="url(#d-bokeh-cyan)"/>
+    <circle cx="1065" cy="272" r="230" fill="url(#d-bokeh-mint)"/>
+    <circle cx="620" cy="14" r="250" fill="url(#d-bokeh-ice)"/>
+    <circle cx="950" cy="70" r="160" fill="url(#d-bokeh-cyan)"/>
+
+    <!-- Luminous Aurora Ribbons -->
+    <path d="M-40 245 C220 120, 480 285, 760 155 C960 62, 1110 130, 1240 60 L1240 340 L-40 340 Z" fill="url(#d-aurora-1)"/>
+    <path d="M-40 140 C260 20, 520 210, 820 90 C1020 10, 1140 85, 1240 25 L1240 170 C1020 230, 820 150, 560 250 C300 340, 120 230, -40 280 Z" fill="url(#d-aurora-2)"/>
+
+    <!-- Floating Bubbles -->
+    <g opacity="0.82">
+      <circle cx="1126" cy="52" r="22" fill="url(#d-bubble-fill)" stroke="#8AD8FF" stroke-opacity="0.54" stroke-width="1.2"/>
+      <ellipse cx="1119" cy="44" rx="7" ry="4" transform="rotate(-28 1119 44)" fill="#D8F4FF" fill-opacity="0.52"/>
+      <circle cx="76" cy="286" r="18" fill="url(#d-bubble-fill)" stroke="#80E8C8" stroke-opacity="0.48" stroke-width="1.1"/>
+      <ellipse cx="70" cy="279" rx="6" ry="3.5" transform="rotate(-25 70 279)" fill="#D8FFF0" fill-opacity="0.45"/>
+      <circle cx="1048" cy="296" r="12" fill="url(#d-bubble-fill)" stroke="#8AD8FF" stroke-opacity="0.44" stroke-width="1"/>
+    </g>
+
+    <!-- Smoked Glass Shadow -->
+    <rect x="52" y="45" width="1096" height="244" rx="22" ry="22" fill="#000612" fill-opacity="0.46"/>
+
+    <!-- Centered Smoked Frosted Glass Card -->
+    <g clip-path="url(#d-card-clip)">
+      <rect x="52" y="38" width="1096" height="244" rx="22" ry="22" fill="url(#d-glass-card)"/>
+      <path d="M52 38 L1148 38 L1148 138 Q600 176 52 132 Z" fill="url(#d-card-gloss)"/>
+      <!-- Crisp icy cyan specular top rim -->
+      <line x1="74" y1="39.5" x2="1126" y2="39.5" stroke="#A6DEFF" stroke-opacity="0.62" stroke-width="1.6"/>
+      <line x1="80" y1="280" x2="1120" y2="280" stroke="#48E0B4" stroke-opacity="0.34" stroke-width="1.4"/>
+    </g>
+    <rect x="52" y="38" width="1096" height="244" rx="22" ry="22" fill="none" stroke="#52A4D8" stroke-opacity="0.68" stroke-width="1.4"/>
+
+    <!-- Glossy Brand Orb Emblem -->
+    <circle cx="158" cy="160" r="92" fill="url(#d-orb-halo)"/>
+    <circle cx="158" cy="168" r="60" fill="#000818" fill-opacity="0.48"/>
+    <g clip-path="url(#d-orb-clip)">
+      <circle cx="158" cy="160" r="62" fill="url(#d-orb-body)"/>
+      <circle cx="158" cy="160" r="62" fill="url(#d-orb-caustic)"/>
+      <path d="M126 226 Q168 186 224 148 L224 226 Z" fill="url(#d-bayer-orb)"/>
+      <ellipse cx="158" cy="126" rx="46" ry="29" fill="url(#d-orb-dome)"/>
+      <ellipse cx="136" cy="124" rx="14" ry="8" transform="rotate(-30 136 124)" fill="#FFFFFF" fill-opacity="0.92"/>
+      <circle cx="122" cy="140" r="4" fill="#FFFFFF" fill-opacity="0.72"/>
+    </g>
+    <circle cx="158" cy="160" r="62" fill="none" stroke="#D2F2FF" stroke-opacity="0.80" stroke-width="2"/>
+    <circle cx="158" cy="160" r="64" fill="none" stroke="#4AC8FF" stroke-opacity="0.44" stroke-width="1.2"/>
+
+    <!-- Wordmark & Tagline -->
+    <g font-family="'Segoe UI', 'Frutiger', system-ui, -apple-system, sans-serif">
+      <!-- Eyebrow capsule -->
+      <rect x="256" y="79" width="332" height="24" rx="12" fill="url(#d-eyebrow-fill)" stroke="#52A4D8" stroke-opacity="0.72" stroke-width="1"/>
+      <circle cx="272" cy="91" r="4" fill="#44DF72"/>
+      <text x="284" y="95.5" font-size="11.2" font-weight="700" letter-spacing="0.9" fill="#99DCFF">ZERO-DEPENDENCY PURE RUST · WINDOWS</text>
+
+      <!-- Main Wordmark -->
+      <text x="254" y="162" font-size="60" font-weight="800" letter-spacing="2.4" fill="#EAF6FF">DUOTONE</text>
+
+      <!-- Glossy v1.1.0 Pill -->
+      <g>
+        <rect x="614" y="118" width="84" height="32" rx="16" fill="#000A1A" fill-opacity="0.42" transform="translate(0,2)"/>
+        <rect x="614" y="118" width="84" height="32" rx="16" fill="url(#d-aqua-pill)" stroke="#6CCCFF" stroke-opacity="0.82" stroke-width="1"/>
+        <rect x="620" y="120" width="72" height="14" rx="7" fill="#FFFFFF" fill-opacity="0.34"/>
+        <text x="656" y="139.5" text-anchor="middle" font-size="15" font-weight="700" letter-spacing="0.4" fill="#FFFFFF">v1.1.0</text>
+      </g>
+
+      <!-- Subtitle -->
+      <text x="256" y="198" font-size="22.5" font-weight="600" fill="#B8E4FF">1-Bit &amp; Multi-Tone Dither Studio</text>
+
+      <!-- Concise 2-line Descriptor (generous gap before swatch card) -->
+      <text x="256" y="224" font-size="14.5" font-weight="500" fill="#9CC4E2">18 algorithms · Live GIF &amp; video playback · Zero dependencies</text>
+      <text x="256" y="246" font-size="14.5" font-weight="500" fill="#9CC4E2">Lossless 1/2/4-bit PNG &amp; GIF89a · Sub-1 MB portable .exe</text>
+    </g>
+
+    <!-- Right Tasteful Midnight Aero Dither Swatch Motif -->
+    <g>
+      <rect x="932" y="98" width="176" height="122" rx="16" ry="16" fill="#000816" fill-opacity="0.42"/>
+      <g clip-path="url(#d-swatch-clip)">
+        <rect x="932" y="94" width="176" height="122" fill="#0D223D"/>
+        <rect x="932" y="94" width="88" height="61" fill="url(#d-dither-3)"/>
+        <rect x="1020" y="94" width="88" height="61" fill="url(#d-dither-1)"/>
+        <rect x="932" y="155" width="88" height="61" fill="url(#d-dither-2)"/>
+        <rect x="1020" y="155" width="88" height="61" fill="url(#d-dither-4)"/>
+        <path d="M932 94 L1108 94 L1108 144 Q1020 160 932 140 Z" fill="#FFFFFF" fill-opacity="0.16"/>
+        <line x1="1020" y1="94" x2="1020" y2="216" stroke="#8AD8FF" stroke-opacity="0.48" stroke-width="1.4"/>
+        <line x1="932" y1="155" x2="1108" y2="155" stroke="#8AD8FF" stroke-opacity="0.48" stroke-width="1.4"/>
+      </g>
+      <rect x="932" y="94" width="176" height="122" rx="16" ry="16" fill="none" stroke="#52A4D8" stroke-opacity="0.78" stroke-width="1.4"/>
+      <rect x="940" y="96" width="160" height="2" rx="1" fill="#B8E6FF" fill-opacity="0.54"/>
+      <circle cx="952" cy="238" r="6" fill="#1E88FF" stroke="#B8E6FF" stroke-width="1.2"/>
+      <circle cx="970" cy="238" r="6" fill="#46E0A8" stroke="#0D223D" stroke-width="1"/>
+      <text x="984" y="242" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" font-weight="600" fill="#9CC4E2">Aero Glass · Bayer 8×8</text>
+    </g>
+  </g>
+
+  <!-- Outer Frame Border -->
+  <rect x="1.5" y="1.5" width="1197" height="317" rx="22" ry="22" fill="none" stroke="#3E82AE" stroke-opacity="0.86" stroke-width="1.5"/>
+</svg>

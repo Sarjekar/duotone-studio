@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 166 34" width="166" height="34" role="img" aria-label="800+ FPS @ 1080p">
+  <title>800+ FPS @ 1080p</title>
+  <defs>
+    <linearGradient id="p-cy-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3EDDF0"/>
+      <stop offset="50%" stop-color="#0E9FC4"/>
+      <stop offset="100%" stop-color="#087296"/>
+    </linearGradient>
+    <linearGradient id="p-cy-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.56"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="2" width="164" height="30" rx="15" fill="#05465E" fill-opacity="0.22"/>
+  <rect x="1" y="1" width="164" height="30" rx="15" fill="url(#p-cy-body)" stroke="#076080" stroke-width="1"/>
+  <rect x="6" y="2.5" width="154" height="14" rx="7" fill="url(#p-cy-gloss)"/>
+  <!-- Speed bolt icon -->
+  <polygon points="24,8.5 17.5,17 22,17 20.5,23.5 27.5,14.5 23,14.5" fill="#FFFFFF"/>
+  <text x="94" y="20.5" text-anchor="middle" font-family="'Segoe UI', 'Frutiger', system-ui, -apple-system, sans-serif" font-size="12.6" font-weight="700" fill="#FFFFFF">800+ FPS @ 1080p</text>
+</svg>

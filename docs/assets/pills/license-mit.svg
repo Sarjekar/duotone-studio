@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 34" width="120" height="34" role="img" aria-label="MIT License">
+  <title>MIT License</title>
+  <defs>
+    <linearGradient id="p-sl-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6F8FA9"/>
+      <stop offset="52%" stop-color="#486884"/>
+      <stop offset="100%" stop-color="#2E4962"/>
+    </linearGradient>
+    <linearGradient id="p-sl-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="2" width="118" height="30" rx="15" fill="#182A3B" fill-opacity="0.24"/>
+  <rect x="1" y="1" width="118" height="30" rx="15" fill="url(#p-sl-body)" stroke="#294258" stroke-width="1"/>
+  <rect x="6" y="2.5" width="108" height="14" rx="7" fill="url(#p-sl-gloss)"/>
+  <circle cx="21" cy="16" r="5.5" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+  <circle cx="21" cy="16" r="1.8" fill="#FFFFFF"/>
+  <text x="68" y="20.5" text-anchor="middle" font-family="'Segoe UI', 'Frutiger', system-ui, -apple-system, sans-serif" font-size="12.6" font-weight="700" fill="#FFFFFF">MIT License</text>
+</svg>

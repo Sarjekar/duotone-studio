@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 174 34" width="174" height="34" role="img" aria-label="Pure Rust · 0 Crates">
+  <title>Pure Rust · 0 Crates</title>
+  <defs>
+    <linearGradient id="p-aq-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#44CBFF"/>
+      <stop offset="50%" stop-color="#128EEF"/>
+      <stop offset="100%" stop-color="#0865CA"/>
+    </linearGradient>
+    <linearGradient id="p-aq-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="2" width="172" height="30" rx="15" fill="#063B7A" fill-opacity="0.22"/>
+  <rect x="1" y="1" width="172" height="30" rx="15" fill="url(#p-aq-body)" stroke="#0856B0" stroke-width="1"/>
+  <rect x="6" y="2.5" width="162" height="14" rx="7" fill="url(#p-aq-gloss)"/>
+  <!-- Shield dot icon -->
+  <path d="M23 9.5 L29 11.8 L29 16.5 C29 19.6 26.2 21.6 23 22.8 C19.8 21.6 17 19.6 17 16.5 L17 11.8 Z" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round"/>
+  <circle cx="23" cy="15.8" r="2" fill="#FFFFFF"/>
+  <text x="97" y="20.5" text-anchor="middle" font-family="'Segoe UI', 'Frutiger', system-ui, -apple-system, sans-serif" font-size="12.6" font-weight="700" fill="#FFFFFF">Pure Rust · 0 Crates</text>
+</svg>
